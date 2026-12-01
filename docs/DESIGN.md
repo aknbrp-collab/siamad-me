@@ -1520,3 +1520,57 @@ After review follow-up (2026-11-17) — monthly fees paid by whole months:
   of months (paid + waiting + this payment is a multiple of due / months), so a fee of less than the minimum a
   month can be paid month by month. Other fees, the per-fee limit and "the last allowed payment settles it"
   are unchanged. `BillFees::monthly()` gives the monthly amount; the error names it.
+
+After-deploy review Step 1 (2026-12-01) — article categories (D61, D62):
+- `ArticleCategory` (`kajian-hadits`, `kajian-umum`, `mozaik`; the value is the slug for the CMS) on `articles`,
+  `article_versions` (as published) and `article_reviews` (only when an approving reviewer moved the article).
+- `ManageArticles::save()` takes `category` (a draft may have none); `submit()` and `publish()` refuse an article
+  without one. `review(..., ?ArticleCategory)` moves the article when approving (not when asking for changes)
+  and tells the author. Articles from before categories keep none (no backfill); their page asks the author to
+  choose one, and *Kirim ulang* refuses until they do.
+- The writing and review forms use a segmented choice; lists show the category. The app API takes `category`
+  on write and review and returns `category`, `category_label` and the review's `category`.
+
+After-deploy review Step 2 (2026-12-01) — the category to the CMS (D63):
+- `PushArticle::payload()` sends `category` (the slug) from the published version (falling back to the article),
+  so moving an article in a new working copy changes the website only when that version is published.
+- Contract 1.3 (`docs/req/siakad-api-spec.md`, `siakad-openapi.yaml`): type `article` and `category`, required with
+  it. `CMS_ARTICLE_TYPE` stays the switch: `research` while the CMS is before 1.3 (it ignores `category`), then
+  `article`. The Integrasi CMS page explains which is in use.
+
+After-deploy review Step 3 (2026-12-01) — the guide for the CMS team (D64):
+- `docs/req/restructure-writing.md`: contract 1.3 for the CMS (type `article`, `category`), the Artikel section
+  (`/artikel`, `/artikel/{category}`, `/artikel/{category}/{slug}`, apart from `/publikasi`), suggested changes
+  in the CMS code (reuse `Publication` with type `article` and a category, or a separate model), that the CMS
+  does not change a SIAKAD article's category, `public_url` for the new address, existing `research` articles,
+  the release order (CMS first, then `CMS_ARTICLE_TYPE=article` in SIAKAD) and a checklist.
+
+After-deploy review Step 4 (2026-12-01) — scholarships for chosen fees (D65):
+- `fee_type_scholarship` (no rows: every fee). The rule (full, %, fixed) applies to the gross of the covered fees
+  (`BillFees::coveredGross`), and never more than is left of them after earlier discounts (`BillFees::room`);
+  `BillFees::scholarshipDiscount()` combines both for generating bills and awarding onto an existing bill.
+- A discount line keeps the fee types it covered (`bill_lines.covers`, null: every fee), so changing a scholarship
+  later never moves discounts on bills. `BillFees::spreadDiscounts()` shares each discount line only over its
+  fees, in proportion to what is left of them, in line order; that is what the per-fee view (D55), the grid and
+  receipts show. Existing lines have no `covers` and spread as before.
+- *Tambah biaya ke tagihan* grows a scholarship only when its line covers the new fee. The line text names the
+  covered fees ("Beasiswa: Tahfidz (SPP)"). The form has *Berlaku untuk: Semua biaya / Biaya tertentu*; the
+  list and detail show "Menanggung …".
+
+After-deploy review Step 5 (2026-12-01) — cancelling an award (D66, D67):
+- `scholarship_awards.cancelled_at`, `cancelled_by`, `cancel_reason`; the unique key became a partial unique index
+  (`scholarship_awards_one_live`, only where not cancelled), so the same scholarship can be given again.
+- `ManageScholarshipAwards::cancel()` replaces `revoke()` (which deleted the award): reason required, open semester
+  only, removes all the award's discount lines on its live bill (a fee added later can add a second one),
+  recalculates the bill (a paid bill becomes partly paid; payments stay), and notifies the mahasantri and wali
+  with the new total and what is left. Audited through the award's update.
+- Cancelled awards do not count for the quota or "already awarded", and are not billed (`ScholarshipAward::live`).
+  `billLine` became `billLines` with `discount()` (the sum on bills that are not void).
+- The scholarship page has *Batalkan* with a reason and lists cancelled awards; `DELETE
+  /finance/scholarship-awards/{id}` takes a required `reason`, and the award list returns the cancellation.
+
+After-deploy review Step 6 (2026-12-01) — API and docs:
+- The article API (category) and award cancel came with Steps 1 and 5. `POST /finance/scholarships` takes
+  `fee_type_ids` through `ManageFees::saveScholarship()` (absent: kept; empty: every fee); the list returns
+  `fee_type_ids`, `covers_label` and counts live awards. API.md lists the changes (the cancel needs a `reason`);
+  OpenAPI exported. Guides: keuangan (fees a scholarship covers, cancelling), mahasantri and muhadhir (categories).

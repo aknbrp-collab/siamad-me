@@ -25,6 +25,7 @@ function articleInput(array $overrides = []): array
 {
     return [
         'title' => 'Hikmah Zakat Fitrah',
+        'category' => 'kajian-umum',
         'summary' => 'Mengapa zakat fitrah dibayar sebelum shalat Id.',
         'body' => "## Pendahuluan\n\nZakat fitrah adalah kewajiban setiap muslim yang menemui akhir Ramadhan. **Hikmahnya** menyucikan orang yang berpuasa.",
         'keywords' => 'zakat, ramadhan, zakat',
@@ -122,6 +123,7 @@ test('the pages write, send, review and publish', function () {
 
     Livewire::test('pages::articles.edit')
         ->set('title', 'Adab Menuntut Ilmu')
+        ->set('category', 'mozaik')
         ->set('body', 'short')
         ->call('save')
         ->assertHasErrors('body')

@@ -4,6 +4,7 @@ use App\Actions\Finance\ManageFees;
 use App\Actions\Finance\ManageScholarshipAwards;
 use App\Enums\ScholarshipType;
 use App\Models\AcademicYear;
+use App\Models\FeeType;
 use App\Models\Scholarship;
 use App\Models\ScholarshipAward;
 use App\Models\Semester;
@@ -35,6 +36,16 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
     public ?int $quota = null;
     public bool $isActive = true;
 
+    /** all | selected (after-deploy D65): every fee, or only the ticked fee types. */
+    public string $coverage = 'all';
+
+    /** @var list<int|string> */
+    public array $feeTypeIds = [];
+
+    // Cancelling an award (after-deploy D66)
+    public ?int $cancellingAwardId = null;
+    public string $cancelReason = '';
+
     // Award form
     public ?int $awardSemesterId = null;
     public ?string $awardNote = null;
@@ -61,7 +72,8 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
     public function scholarships(): Collection
     {
         return Scholarship::query()
-            ->withCount(['awards as recipients_count' => fn ($query) => $query->select(DB::raw('count(distinct student_id)'))])
+            ->with('feeTypes')
+            ->withCount(['awards as recipients_count' => fn ($query) => $query->whereNull('cancelled_at')->select(DB::raw('count(distinct student_id)'))])
             ->where('academic_year_id', $this->academicYearId)
             ->orderBy('name')
             ->get();
@@ -84,7 +96,7 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
         }
 
         return $this->selected->awards()
-            ->with(['student.user', 'semester.academicYear', 'billLine'])
+            ->with(['student.user', 'semester.academicYear', 'billLines.bill', 'canceller'])
             ->orderBy('semester_id')
             ->get();
     }
@@ -111,6 +123,17 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
         return $this->selectedId ? $this->pickStudents() : new Collection;
     }
 
+    /**
+     * Fee types a scholarship can cover.
+     *
+     * @return Collection<int, FeeType>
+     */
+    #[Computed]
+    public function feeTypeOptions(): Collection
+    {
+        return FeeType::query()->where('is_active', true)->orderBy('name')->get();
+    }
+
     public function updatedAcademicYearId(): void
     {
         $this->selectedId = null;
@@ -125,7 +148,8 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
 
     public function create(): void
     {
-        $this->reset('editingId', 'name', 'fundingSource', 'value', 'quota');
+        $this->reset('editingId', 'name', 'fundingSource', 'value', 'quota', 'feeTypeIds');
+        $this->coverage = 'all';
         $this->type = ScholarshipType::Percent->value;
         $this->isActive = true;
         $this->resetErrorBag();
@@ -143,6 +167,8 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
         $this->value = $scholarship->value;
         $this->quota = $scholarship->quota;
         $this->isActive = $scholarship->is_active;
+        $this->feeTypeIds = $scholarship->feeTypes()->pluck('fee_types.id')->map(fn ($id) => (string) $id)->all();
+        $this->coverage = $this->feeTypeIds === [] ? 'all' : 'selected';
         $this->resetErrorBag();
         Flux::modal('scholarship-form')->show();
     }
@@ -160,7 +186,10 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
             ],
             'quota' => ['nullable', 'integer', 'min:1'],
             'isActive' => ['boolean'],
-        ]);
+            'coverage' => ['required', Rule::in(['all', 'selected'])],
+            'feeTypeIds' => [Rule::requiredIf($this->coverage === 'selected'), 'array'],
+            'feeTypeIds.*' => ['integer', Rule::exists('fee_types', 'id')],
+        ], ['feeTypeIds.required' => __('Tick the fees this scholarship covers.')]);
 
         $scholarship = Scholarship::query()->updateOrCreate(['id' => $this->editingId], [
             'academic_year_id' => $data['academicYearId'],
@@ -171,6 +200,7 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
             'quota' => $data['quota'],
             'is_active' => $data['isActive'],
         ]);
+        $scholarship->feeTypes()->sync($data['coverage'] === 'selected' ? array_map('intval', $data['feeTypeIds']) : []);
 
         Flux::modal('scholarship-form')->close();
         unset($this->scholarships);
@@ -198,14 +228,27 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
         Flux::toast(variant: 'success', text: __('Scholarship awarded.'));
     }
 
-    public function revoke(int $awardId, ManageScholarshipAwards $manage): void
+    public function openCancel(int $awardId): void
+    {
+        $this->cancellingAwardId = ScholarshipAward::query()->where('scholarship_id', $this->selectedId)->findOrFail($awardId)->id;
+        $this->cancelReason = '';
+        $this->resetErrorBag();
+        Flux::modal('cancel-award')->show();
+    }
+
+    public function cancelAward(ManageScholarshipAwards $manage): void
     {
         $this->resetErrorBag();
 
-        $manage->revoke(ScholarshipAward::query()->where('scholarship_id', $this->selectedId)->findOrFail($awardId));
+        $manage->cancel(
+            ScholarshipAward::query()->where('scholarship_id', $this->selectedId)->findOrFail($this->cancellingAwardId),
+            auth()->user(),
+            $this->cancelReason,
+        );
 
+        Flux::modal('cancel-award')->close();
         unset($this->awards, $this->scholarships);
-        Flux::toast(variant: 'success', text: __('Award withdrawn and removed from the bill.'));
+        Flux::toast(variant: 'success', text: __('Award cancelled. Its discount is removed from the bill.'));
     }
 }; ?>
 
@@ -240,7 +283,8 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
                         <span class="font-medium">{{ $scholarship->name }}</span>
                         <flux:badge size="sm" :color="$scholarship->is_active ? 'green' : 'zinc'">{{ $scholarship->valueLabel() }}</flux:badge>
                     </div>
-                    <div class="mt-1 text-xs text-zinc-500">
+                    <div class="mt-1 text-xs text-zinc-500" data-test="coverage">{{ __('Covers :fees', ['fees' => $scholarship->coverageLabel()]) }}</div>
+                    <div class="text-xs text-zinc-500">
                         {{ $scholarship->funding_source }} ·
                         {{ $scholarship->quota ? __(':used of :quota mahasantri', ['used' => $scholarship->recipients_count, 'quota' => $scholarship->quota]) : trans_choice(':count mahasantri|:count mahasantri', $scholarship->recipients_count) }}
                     </div>
@@ -255,7 +299,7 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
                 <div class="mb-4 flex items-start justify-between gap-4">
                     <div>
                         <flux:heading size="lg">{{ $this->selected->name }}</flux:heading>
-                        <flux:text class="text-sm">{{ $this->selected->type->label() }} · {{ $this->selected->valueLabel() }} · {{ $this->selected->funding_source }}</flux:text>
+                        <flux:text class="text-sm">{{ $this->selected->type->label() }} · {{ $this->selected->valueLabel() }} · {{ __('Covers :fees', ['fees' => $this->selected->coverageLabel()]) }} · {{ $this->selected->funding_source }}</flux:text>
                     </div>
                     <flux:button size="sm" icon="pencil-square" wire:click="edit({{ $this->selected->id }})">{{ __('Edit') }}</flux:button>
                 </div>
@@ -297,22 +341,32 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
                         </flux:table.columns>
                         <flux:table.rows>
                             @forelse ($this->awards as $award)
-                                <flux:table.row :key="$award->id">
-                                    <flux:table.cell>
+                                <flux:table.row :key="$award->id" @class(['opacity-60' => $award->isCancelled()])>
+                                    <flux:table.cell class="whitespace-normal">
                                         <span class="font-mono text-zinc-500">{{ $award->student->nim }}</span>
                                         <span class="font-medium">{{ $award->student->user->name }}</span>
                                         @if ($award->note)
                                             <div class="text-xs text-zinc-500">{{ $award->note }}</div>
                                         @endif
+                                        @if ($award->isCancelled())
+                                            <div class="mt-1 text-xs text-red-600 dark:text-red-400" data-test="cancelled-award">
+                                                <flux:badge size="sm" color="red">{{ __('Cancelled') }}</flux:badge>
+                                                {{ __(':reason (by :name, :date)', ['reason' => $award->cancel_reason, 'name' => $award->canceller->name ?? '—', 'date' => $award->cancelled_at?->translatedFormat('j M Y')]) }}
+                                            </div>
+                                        @endif
                                     </flux:table.cell>
                                     <flux:table.cell>{{ $award->semester->term->label() }}</flux:table.cell>
                                     <flux:table.cell align="end" class="tabular-nums">
-                                        {{ $award->billLine ? Money::format(-$award->billLine->amount) : __('when billed') }}
+                                        @if ($award->isCancelled())
+                                            —
+                                        @else
+                                            {{ $award->discount() !== null ? Money::format($award->discount()) : __('when billed') }}
+                                        @endif
                                     </flux:table.cell>
                                     <flux:table.cell align="end">
-                                        @unless ($award->semester->isReadOnly())
-                                            <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="revoke({{ $award->id }})" wire:confirm="{{ __('Withdraw this award? The discount is removed from the bill.') }}" :aria-label="__('Withdraw')" />
-                                        @endunless
+                                        @if (! $award->isCancelled() && ! $award->semester->isReadOnly())
+                                            <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="openCancel({{ $award->id }})" data-test="cancel-award">{{ __('Cancel') }}</flux:button>
+                                        @endif
                                     </flux:table.cell>
                                 </flux:table.row>
                             @empty
@@ -329,6 +383,20 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
         </div>
     </div>
 
+    <flux:modal name="cancel-award" class="w-full max-w-md">
+        <form wire:submit="cancelAward" class="space-y-6">
+            <flux:heading size="lg">{{ __('Cancel award') }}</flux:heading>
+            <flux:text>{{ __('The award stays on record as cancelled. Its discount leaves the bill, so the bill grows; a paid bill becomes partly paid. The mahasantri and wali are told.') }}</flux:text>
+            <flux:textarea wire:model="cancelReason" :label="__('Reason')" rows="2" required />
+            <flux:error name="cancelReason" />
+            <flux:error name="award" />
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">{{ __('Back') }}</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="danger" data-test="confirm-cancel">{{ __('Cancel award') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
+
     <flux:modal name="scholarship-form" class="w-full max-w-md">
         <form wire:submit="save" class="space-y-6">
             <flux:heading size="lg">{{ $editingId ? __('Edit scholarship') : __('Add scholarship') }}</flux:heading>
@@ -343,6 +411,21 @@ new #[Title('Scholarships')] class extends PageWithStudentPicker {
                 <flux:input wire:model="value" type="number" min="1"
                     :label="$type === ScholarshipType::Percent->value ? __('Percentage') : __('Amount (Rp)')" required />
             @endif
+            <div class="space-y-2">
+                <flux:radio.group wire:model.live="coverage" :label="__('Applies to')" variant="segmented" data-test="coverage-choice">
+                    <flux:radio value="all" :label="__('All fees')" />
+                    <flux:radio value="selected" :label="__('Chosen fees')" />
+                </flux:radio.group>
+                @if ($coverage === 'selected')
+                    <div class="grid gap-1 sm:grid-cols-2" data-test="coverage-fees">
+                        @foreach ($this->feeTypeOptions as $feeType)
+                            <flux:checkbox wire:model="feeTypeIds" :value="(string) $feeType->id" :label="$feeType->name" />
+                        @endforeach
+                    </div>
+                    <flux:text class="text-xs">{{ __('The percentage or amount applies to these fees only; a fixed amount is shared over them.') }}</flux:text>
+                @endif
+                <flux:error name="feeTypeIds" />
+            </div>
             <flux:input wire:model="quota" type="number" min="1" :label="__('Quota (mahasantri)')" :description:trailing="__('Leave empty for no limit.')" />
             <flux:switch wire:model="isActive" :label="__('Active')" />
             <div class="flex justify-end gap-2">

@@ -103,7 +103,7 @@ test('LPPPK channels are open to every mahasantri and muhadhir', function () {
 test('articles: a mahasantri writes and submits, two muhadhir approve and it is published', function () {
     $body = str_repeat('Zakat profesi menurut ulama kontemporer dibahas dengan rujukan kitab. ', 3);
 
-    $article = asMember($this->faqih->user)->postJson('/api/v1/articles', ['title' => 'Zakat Profesi', 'body' => $body, 'keywords' => 'zakat, fiqh'])
+    $article = asMember($this->faqih->user)->postJson('/api/v1/articles', ['title' => 'Zakat Profesi', 'category' => 'kajian-umum', 'body' => $body, 'keywords' => 'zakat, fiqh'])
         ->assertCreated()->assertJsonPath('data.status', 'draft')->assertJsonPath('data.can.submit', true)->assertJsonPath('data.can.publish', false)->json('data.id');
     asMember($this->faqih->user)->postJson("/api/v1/articles/{$article}/publish")->assertUnprocessable();
     asMember($this->faqih->user)->postJson("/api/v1/articles/{$article}/submit")->assertOk()->assertJsonPath('data.status', 'in_review');
@@ -118,7 +118,7 @@ test('articles: a mahasantri writes and submits, two muhadhir approve and it is 
     asMember($this->faqih->user)->getJson('/api/v1/articles/mine')->assertJsonPath('data.0.status', 'published');
 
     // A muhadhir publishes their own article directly.
-    $own = asMember($this->umar->user)->postJson('/api/v1/articles', ['title' => 'Adab Menuntut Ilmu', 'body' => $body])->json('data.id');
+    $own = asMember($this->umar->user)->postJson('/api/v1/articles', ['title' => 'Adab Menuntut Ilmu', 'category' => 'mozaik', 'body' => $body])->json('data.id');
     asMember($this->umar->user)->postJson("/api/v1/articles/{$own}/publish")->assertOk()->assertJsonPath('data.status', 'published');
     expect(Article::query()->where('status', 'published')->count())->toBe(2);
 });

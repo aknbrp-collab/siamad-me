@@ -31,6 +31,7 @@ function publishedArticle(): Article
     $manage = app(ManageArticles::class);
     $article = $manage->save(null, test()->teacher->user, [
         'title' => 'Hikmah Zakat Fitrah',
+        'category' => 'kajian-hadits',
         'summary' => 'Ringkasan.',
         'body' => "## Pendahuluan\n\nZakat fitrah menyucikan orang yang berpuasa dari perkataan yang sia-sia.",
         'keywords' => 'zakat, ramadhan',
@@ -71,6 +72,7 @@ test('an article is sent signed, with the spec body, and the CMS answer is kept'
             && $request->header('X-Siakad-Signature')[0] === hash_hmac('sha256', $timestamp.'.'.$request->body(), str_repeat('s3cr3t', 6))
             && $request['id'] === $article->code
             && $request['type'] === 'article'
+            && $request['category'] === 'kajian-hadits'
             && $request['authors'] === [$this->teacher->displayName()]
             && $request['year'] === now()->year
             && $request['keywords'] === ['zakat', 'ramadhan']
@@ -152,4 +154,27 @@ test('Superadmin checks the settings and tests the connection', function () {
     Livewire::test('pages::superadmin.cms')->call('test')->assertSet('testOk', false)->assertSee('401');
 
     $this->actingAs(User::factory()->withRole(Role::Admin)->create())->get(route('superadmin.cms'))->assertForbidden();
+});
+
+test('the category sent is that of the published version, until a new one is published (contract 1.3)', function () {
+    Queue::fake();
+    $article = publishedArticle();
+
+    // Moved in a new working copy: the website keeps the published version's category.
+    $this->manage->save($article, $this->teacher->user, [
+        'title' => $article->title, 'category' => 'mozaik', 'summary' => $article->summary, 'body' => $article->body_md, 'keywords' => 'zakat',
+    ]);
+    expect(PushArticle::payload($article->fresh())['category'])->toBe('kajian-hadits');
+
+    $this->manage->publish($article->fresh(), $this->teacher->user);
+    expect(PushArticle::payload($article->fresh())['category'])->toBe('mozaik');
+});
+
+test('the CMS page says what the article type means', function () {
+    $this->actingAs(User::factory()->withRole(Role::Superadmin)->create())->withSession(['active_role' => Role::Superadmin->value]);
+
+    Livewire::test('pages::superadmin.cms')->assertSee('needs a CMS with the Artikel section', false);
+
+    config(['services.cms.article_type' => 'research']);
+    Livewire::test('pages::superadmin.cms')->assertSee('their category is not used', false);
 });

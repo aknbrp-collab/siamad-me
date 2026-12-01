@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Articles\ManageArticles;
+use App\Enums\ArticleCategory;
 use App\Models\Article;
 use Flux\Flux;
 use Livewire\Attributes\Computed;
@@ -14,6 +15,9 @@ new #[Title('Write an article')] class extends Component {
     public ?Article $article = null;
 
     public string $title = '';
+
+    /** kajian-hadits | kajian-umum | mozaik (after-deploy D61); needed to send or publish, not to save. */
+    public string $category = '';
     public string $summary = '';
     public string $keywords = '';
     public string $body = '';
@@ -34,6 +38,7 @@ new #[Title('Write an article')] class extends Component {
             abort_unless($article->user_id === auth()->id(), 403);
             $this->article = $article;
             $this->title = $article->title;
+            $this->category = (string) $article->category?->value;
             $this->summary = (string) $article->summary;
             $this->keywords = implode(', ', $article->keywords ?? []);
             $this->body = $article->body_md;
@@ -51,7 +56,7 @@ new #[Title('Write an article')] class extends Component {
     {
         $this->resetErrorBag();
         $article = $manage->save($this->article, auth()->user(), [
-            'title' => $this->title, 'summary' => $this->summary, 'body' => $this->body, 'keywords' => $this->keywords,
+            'title' => $this->title, 'category' => $this->category, 'summary' => $this->summary, 'body' => $this->body, 'keywords' => $this->keywords,
             'image' => $this->image, 'image_caption' => $this->imageCaption, 'remove_image' => $this->removeImage,
         ]);
 
@@ -75,6 +80,15 @@ new #[Title('Write an article')] class extends Component {
 
     <form wire:submit="save" class="space-y-5">
         <flux:input wire:model="title" :label="__('Title')" required />
+        <div>
+            <flux:radio.group wire:model="category" :label="__('Category')" variant="segmented" data-test="article-category">
+                @foreach (ArticleCategory::cases() as $case)
+                    <flux:radio :value="$case->value" :label="$case->label()" />
+                @endforeach
+            </flux:radio.group>
+            <flux:text class="mt-1 text-xs">{{ __('Where the article appears on the website. Needed to send it for review or publish it.') }}</flux:text>
+            <flux:error name="category" />
+        </div>
         <flux:textarea wire:model="summary" :label="__('Summary (optional)')" rows="2" :description:trailing="__('A few sentences shown under the title on the website.')" />
         <flux:input wire:model="keywords" :label="__('Keywords (optional)')" :placeholder="__('e.g. zakat, muamalah')" :description:trailing="__('Separated by commas, up to 10.')" />
 

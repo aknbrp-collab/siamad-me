@@ -31,7 +31,8 @@ class PushArticle extends CmsArticleJob
     }
 
     /**
-     * The §3.1 body, from the latest published version.
+     * The §3.1 body, from the latest published version. `category` (contract 1.3, after-deploy D63) is the
+     * slug of the version's category; a CMS before 1.3 ignores it.
      *
      * @return array<string, mixed>
      */
@@ -52,6 +53,7 @@ class PushArticle extends CmsArticleJob
         return array_filter([
             'id' => $article->code,
             'type' => config('services.cms.article_type'),
+            'category' => ($version->category ?? $article->category)?->value,
             'title' => $version->title ?? $article->title,
             'authors' => [$author->teacher?->displayName() ?? $author->name],
             'year' => ($article->published_at ?? now())->year,

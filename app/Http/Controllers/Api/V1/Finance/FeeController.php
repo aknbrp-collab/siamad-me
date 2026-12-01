@@ -148,7 +148,7 @@ class FeeController extends Controller
         $request->validate(['year' => ['nullable', 'integer'], 'scholarship' => ['nullable', 'integer']]);
         $yearId = $request->integer('year') ?: AcademicYear::query()->orderByDesc('name')->value('id');
 
-        $awards = ! $request->filled('scholarship') ? null : ScholarshipAward::query()->with(['student.user', 'semester.academicYear', 'billLine'])
+        $awards = ! $request->filled('scholarship') ? null : ScholarshipAward::query()->with(['student.user', 'semester.academicYear', 'billLines.bill', 'canceller'])
             ->where('scholarship_id', $request->integer('scholarship'))->orderBy('semester_id')->get()
             ->map(fn (ScholarshipAward $award) => [
                 'id' => $award->id,
@@ -157,17 +157,26 @@ class FeeController extends Controller
                 'name' => $award->student->user->name,
                 'semester' => $award->semester->label(),
                 'note' => $award->note,
-                'discount' => $award->billLine === null ? null : -$award->billLine->amount,
+                /** On the bill now; null before billing or once cancelled. */
+                'discount' => $award->isCancelled() ? null : $award->discount(),
+                /** Cancelled awards stay listed (after-deploy D66). */
+                'cancelled_at' => $award->cancelled_at?->toIso8601String(),
+                'cancel_reason' => $award->cancel_reason,
+                'cancelled_by' => $award->canceller?->name,
             ])->values()->all();
 
         return response()->json(['data' => [
             'academic_year_id' => $yearId,
-            'scholarships' => Scholarship::query()->withCount('awards')->where('academic_year_id', $yearId)->orderBy('name')->get()
+            'scholarships' => Scholarship::query()->with('feeTypes')->withCount(['awards' => fn ($query) => $query->whereNull('cancelled_at')])->where('academic_year_id', $yearId)->orderBy('name')->get()
                 ->map(fn (Scholarship $scholarship) => [
                     ...$scholarship->only(['id', 'name', 'funding_source', 'value', 'quota', 'is_active']),
                     /** full | percent | fixed */
                     'type' => $scholarship->type->value,
+                    /** Awards that are not cancelled. */
                     'awards_count' => (int) $scholarship->getAttribute('awards_count'),
+                    /** The fee types it covers; empty: every fee. */
+                    'fee_type_ids' => $scholarship->covers() ?? [],
+                    'covers_label' => $scholarship->coverageLabel(),
                 ])->values()->all(),
             'awards' => $awards,
         ]]);
@@ -176,13 +185,14 @@ class FeeController extends Controller
     /**
      * Add or change a scholarship.
      *
-     * `academic_year_id`, `name`, `funding_source`, `type` (full, percent, fixed), `value`, `quota`.
+     * `academic_year_id`, `name`, `funding_source`, `type` (full, percent, fixed), `value`, `quota`, and
+     * `fee_type_ids`: the fee types it covers (empty for every fee; leave it out to keep them as they are).
      */
     public function saveScholarship(Request $request, ManageFees $fees): JsonResponse
     {
-        $request->validate(['id' => ['nullable', 'integer'], 'academic_year_id' => ['required', 'integer'], 'name' => ['required', 'string'], 'funding_source' => ['required', 'string'], 'type' => ['required', 'string'], 'value' => ['nullable', 'integer'], 'quota' => ['nullable', 'integer'], 'is_active' => ['nullable', 'boolean']]);
+        $request->validate(['id' => ['nullable', 'integer'], 'academic_year_id' => ['required', 'integer'], 'name' => ['required', 'string'], 'funding_source' => ['required', 'string'], 'type' => ['required', 'string'], 'value' => ['nullable', 'integer'], 'quota' => ['nullable', 'integer'], 'is_active' => ['nullable', 'boolean'], 'fee_type_ids' => ['nullable', 'array']]);
         $scholarship = $fees->saveScholarship($request->filled('id') ? Scholarship::query()->findOrFail($request->integer('id')) : null, [
-            ...$request->only(['academic_year_id', 'name', 'funding_source', 'type', 'value', 'quota']),
+            ...$request->only(['academic_year_id', 'name', 'funding_source', 'type', 'value', 'quota', 'fee_type_ids']),
             'is_active' => $request->boolean('is_active', true),
         ]);
 
@@ -228,13 +238,15 @@ class FeeController extends Controller
     }
 
     /**
-     * Revoke an award.
+     * Cancel an award.
      *
-     * Only while its bill has no payments.
+     * With a `reason`, in an open semester. The award stays listed as cancelled; its discount leaves the bill
+     * (a paid bill becomes partly paid), and the mahasantri and wali are told.
      */
-    public function revoke(ScholarshipAward $award, ManageScholarshipAwards $awards): Response
+    public function revoke(Request $request, ScholarshipAward $award, ManageScholarshipAwards $awards): Response
     {
-        $awards->revoke($award);
+        $request->validate(['reason' => ['required', 'string', 'max:500']]);
+        $awards->cancel($award, $request->user(), (string) $request->input('reason'));
 
         return response()->noContent();
     }

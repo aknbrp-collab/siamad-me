@@ -41,7 +41,7 @@ final class DataGroups
         self::PEOPLE => ['students', 'teachers', 'guardians', 'guardian_student', 'student_documents', 'teacher_documents'],
         'dasar' => [
             'academic_years', 'semesters', 'study_programs', 'subjects', 'class_groups', 'rooms',
-            'fee_types', 'fee_rates', 'scholarships', 'cash_accounts', 'cash_categories',
+            'fee_types', 'fee_rates', 'scholarships', 'fee_type_scholarship', 'cash_accounts', 'cash_categories',
             'letter_types', 'signatories', 'stamps', 'document_templates', 'grade_scales',
         ],
         self::STAFF => [],

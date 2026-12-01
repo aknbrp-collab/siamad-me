@@ -148,8 +148,8 @@ the web.
 | Bimbingan, LPPPK | `GET /discussions?kind=bimbingan` or `lpppk` (rooms with `unread` and the latest message) |
 | Ruang diskusi | `GET /discussions/{id}` (members, `moderator`, `cannot_post` with the reason), `GET /discussions/{id}/messages` (`after_id` to poll every few seconds while open, `before_id` to scroll back; reading marks the room read), `POST /discussions/{id}/messages` (multipart `body`, up to five `files[]`, `reply_to_id`), `DELETE …/messages/{m}`, `GET …/files`, `GET`/`POST …/notes`, `PUT`/`DELETE …/notes/{n}` |
 | Moderasi ruang | `POST`/`DELETE …/members/{member}/mute` (`until` or null), `PUT …/lock` (`locked`) |
-| Artikel saya | `GET /articles/mine`, `POST /articles` (`title`, `summary`, `body` in Markdown, `keywords` comma separated), `GET /articles/{id}` (`body_html`, reviews, `website` status, `can` = the actions allowed now), `PUT`, `DELETE` (a never-sent draft), `POST …/image` (multipart `image`, `image_caption`) / `DELETE …/image` (the picture, v7; `GET` gives a signed `image_url`), `POST …/submit` (mahasantri), `POST …/publish` (muhadhir), `POST …/withdraw`, `POST …/website/resend`, `POST …/website/check` |
-| Tinjau artikel | `GET /articles/review` (muhadhir), `POST /articles/{id}/review` (`approve`, `note`) |
+| Artikel saya | `GET /articles/mine`, `POST /articles` (`title`, `category`: `kajian-hadits`, `kajian-umum` or `mozaik`, needed to submit or publish; `summary`, `body` in Markdown, `keywords` comma separated), `GET /articles/{id}` (`body_html`, reviews, `website` status, `can` = the actions allowed now), `PUT`, `DELETE` (a never-sent draft), `POST …/image` (multipart `image`, `image_caption`) / `DELETE …/image` (the picture, v7; `GET` gives a signed `image_url`), `POST …/submit` (mahasantri), `POST …/publish` (muhadhir), `POST …/withdraw`, `POST …/website/resend`, `POST …/website/check` |
+| Tinjau artikel | `GET /articles/review` (muhadhir), `POST /articles/{id}/review` (`approve`, `note`, and when approving an optional `category` to move the article) |
 | Tanya Hukum | `GET /tanya-hukum?show=open|approval|answered|all`, `GET /tanya-hukum/{id}` (open answer with approvals, sent versions, `can`), `PUT …/draft` (`answer`, `references`), `POST …/submit`, `POST …/approve`, `POST …/reopen`, `POST …/correction`, `POST …/resend`; the question's room is `discussion_id` |
 
 ### Admin akademik and pemantau (Step 9)
@@ -193,7 +193,7 @@ office recorded) and the unverified-payments tracker.
 | Verifikasi | `GET /finance/to-verify` (handovers and transfers this role checks), `POST /finance/handovers/{id}/complete` (`rejections` {payment id: reason}, `cash_account_id`), `POST /finance/payments/{id}/review` (`verify`, `reason`, `cash_account_id`) |
 | Belum diverifikasi | `GET /finance/unverified?stage=`, `POST /finance/unverified/remind` (`holder_key`) |
 | Biaya | `GET /finance/fees?year=`, `POST /finance/fee-types` (`max_installments`, `months_per_semester`), `POST /finance/fee-rates`, `DELETE /finance/fee-rates/{id}`, `POST /finance/fee-rates/copy`, `POST /finance/fees/add-to-bills` (preview; `apply: true`) |
-| Beasiswa | `GET /finance/scholarships?year=&scholarship=`, `POST /finance/scholarships`, `GET /finance/scholarships/candidates?search=&class_id=&gender=&page=` (all active mahasantri, 50 a page), `POST /finance/scholarships/{id}/awards`, `DELETE /finance/scholarship-awards/{id}` |
+| Beasiswa | `GET /finance/scholarships?year=&scholarship=` (each scholarship's `fee_type_ids` and `covers_label`; awards with their cancellation), `POST /finance/scholarships` (`fee_type_ids`: the fees it covers, empty for every fee), `GET /finance/scholarships/candidates?search=&class_id=&gender=&page=` (all active mahasantri, 50 a page), `POST /finance/scholarships/{id}/awards`, `DELETE /finance/scholarship-awards/{id}` (cancel, with a required `reason`) |
 | Buku kas | `GET`/`POST /finance/cash/accounts`, `PUT /finance/cash/defaults`, `POST /finance/cash/categories`, `POST /finance/cash/assign-unbooked`, `GET /finance/cash/accounts/{id}/ledger?month=`, `GET /finance/cash/summary?from=&to=` (with `report_url`, the cash report PDF), `POST /finance/cash/entries` (multipart, receipt `proof`), `POST /finance/cash/transfers`, `POST /finance/cash/entries/{id}/void`, `POST /finance/cash/close` (`month`) |
 
 Web only: importing previous-year finance data (maintenance mode) and printing slips from the page.
@@ -230,6 +230,15 @@ Added step by step (v6 plan):
 Not in the API (D41): maintenance mode, backups and the CMS page (web only).
 
 ## Changes
+
+**2026-12-01: article categories, scholarships for chosen fees, cancelling awards** (after-deploy D61–D67):
+- Articles have a `category` (`kajian-hadits`, `kajian-umum`, `mozaik`, or null for articles from before), with
+  `category_label`; submitting or publishing without one answers `422`. A review may carry `category`.
+- `DELETE /finance/scholarship-awards/{id}` now needs a `reason` and cancels the award instead of deleting it
+  (breaks an app that sent no reason). Cancelled awards stay in the list with `cancelled_at`, `cancel_reason`,
+  `cancelled_by`; `discount` is null for them.
+- Scholarships have `fee_type_ids` (empty: every fee) and `covers_label`; `awards_count` counts awards that are
+  not cancelled.
 
 **2026-11-17: payments per fee** (after-review D55–D58). These break older app builds:
 - A bill's `transfer` no longer has `instalments_used` / `instalments_max`. Instalments are counted per fee:

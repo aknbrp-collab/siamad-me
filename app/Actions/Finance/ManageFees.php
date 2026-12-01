@@ -101,9 +101,12 @@ class ManageFees
             ],
             'quota' => ['nullable', 'integer', 'min:1'],
             'is_active' => ['boolean'],
+            // after-deploy D65: the fee types it covers; empty for every fee, absent to keep them as they are.
+            'fee_type_ids' => ['sometimes', 'array'],
+            'fee_type_ids.*' => ['integer', Rule::exists('fee_types', 'id')],
         ])->validate();
 
-        return Scholarship::query()->updateOrCreate(['id' => $scholarship?->id], [
+        $saved = Scholarship::query()->updateOrCreate(['id' => $scholarship?->id], [
             'academic_year_id' => $data['academic_year_id'],
             'name' => $data['name'],
             'funding_source' => $data['funding_source'],
@@ -112,5 +115,11 @@ class ManageFees
             'quota' => $data['quota'] ?? null,
             'is_active' => (bool) ($data['is_active'] ?? true),
         ]);
+
+        if (array_key_exists('fee_type_ids', $data)) {
+            $saved->feeTypes()->sync(array_map('intval', $data['fee_type_ids']));
+        }
+
+        return $saved;
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Actions\Articles\ManageArticles;
+use App\Enums\ArticleCategory;
 use App\Enums\ArticleStatus;
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
@@ -18,6 +19,7 @@ use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Validation\Rule;
 
 /**
  * Articles (v5 D29): written in Markdown by mahasantri and muhadhir. A
@@ -77,12 +79,13 @@ class ArticleController extends Controller
     /**
      * Write an article.
      *
+     * `category`: `kajian-hadits`, `kajian-umum` or `mozaik` (needed to submit or publish, not to save a draft).
      * `keywords`: comma separated. Saved as a draft.
      */
     public function store(Request $request, ManageArticles $manage): JsonResponse
     {
         $request->validate($this->rules());
-        $article = $manage->save(null, $request->user(), $request->only(['title', 'summary', 'body', 'keywords']));
+        $article = $manage->save(null, $request->user(), $request->only(['title', 'category', 'summary', 'body', 'keywords']));
 
         return response()->json(['data' => $this->detail($request->user(), $article)], 201);
     }
@@ -96,7 +99,7 @@ class ArticleController extends Controller
     {
         $request->validate([...$this->rules(), 'image_caption' => ['nullable', 'string', 'max:255']]);
         $manage->save($article, $request->user(), [
-            ...$request->only(['title', 'summary', 'body', 'keywords']),
+            ...$request->only(['title', 'category', 'summary', 'body', 'keywords']),
             // The picture stays; its caption changes only when sent.
             'image_caption' => $request->exists('image_caption') ? $request->input('image_caption') : $article->image_caption,
         ]);
@@ -141,6 +144,7 @@ class ArticleController extends Controller
     {
         return [
             'title' => $article->title,
+            'category' => $article->category?->value,
             'summary' => $article->summary,
             'body' => $article->body_md,
             'keywords' => implode(', ', $article->keywords ?? []),
@@ -170,12 +174,13 @@ class ArticleController extends Controller
     /**
      * Review (muhadhir).
      *
-     * `approve: true` approves (the second approval publishes); `false` asks for changes, with a `note`.
+     * `approve: true` approves (the second approval publishes); `false` asks for changes, with a `note`. When
+     * approving, `category` may put the article in another category; the author is told.
      */
     public function review(Request $request, Article $article, ManageArticles $manage): JsonResponse
     {
-        $request->validate(['approve' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:5000']]);
-        $manage->review($article, $request->user(), $request->boolean('approve'), $request->input('note'));
+        $request->validate(['approve' => ['required', 'boolean'], 'note' => ['nullable', 'string', 'max:5000'], 'category' => ['nullable', Rule::enum(ArticleCategory::class)]]);
+        $manage->review($article, $request->user(), $request->boolean('approve'), $request->input('note'), ArticleCategory::tryFrom((string) $request->input('category')));
 
         return response()->json(['data' => $this->detail($request->user(), $article->refresh())]);
     }
@@ -235,6 +240,8 @@ class ArticleController extends Controller
     {
         return [
             'title' => ['required', 'string', 'max:255'],
+            /** kajian-hadits, kajian-umum or mozaik. */
+            'category' => ['nullable', Rule::enum(ArticleCategory::class)],
             'summary' => ['nullable', 'string', 'max:2000'],
             /** Markdown: headings, lists, quotes, links. */
             'body' => ['required', 'string'],
@@ -257,6 +264,9 @@ class ArticleController extends Controller
             'id' => $article->id,
             'code' => $article->code,
             'title' => $article->title,
+            /** kajian-hadits | kajian-umum | mozaik, or null for articles from before categories. */
+            'category' => $article->category?->value,
+            'category_label' => $article->category?->label(),
             'status' => $article->status->value,
             'status_label' => $article->status->label(),
             'submitted_at' => $article->submitted_at?->toIso8601String(),
@@ -294,6 +304,8 @@ class ArticleController extends Controller
                 /** approved | changes */
                 'decision' => $review->decision,
                 'note' => $review->note,
+                /** The category this approving muhadhir moved the article to, if any. */
+                'category' => $review->category?->value,
                 'created_at' => $review->created_at->toIso8601String(),
             ])->values()->all(),
             'website' => ! $this->seesWebsite($user, $article) ? null : [

@@ -67,8 +67,11 @@ alasannya.
 ## Artikel saya
 
 Menu **Artikel saya**: tulis artikel sederhana untuk website (bukan makalah jurnal). **Tulis artikel**:
-judul, ringkasan, kata kunci, dan isi dengan Markdown (**Pratinjau** untuk melihat hasilnya). Simpan
-sebagai draf, lalu **Kirim untuk diperiksa**. Muhadhir memeriksanya: artikel **terbit setelah disetujui
+judul, **kategori** (**Kajian Hadits**, **Kajian Umum**, atau **Mozaik**: tempat artikel tampil di website),
+ringkasan, kata kunci, dan isi dengan Markdown (**Pratinjau** untuk melihat hasilnya). Draf boleh disimpan
+tanpa kategori, tetapi kategori wajib dipilih sebelum **Kirim untuk diperiksa**. Muhadhir yang menyetujui
+boleh memindahkan artikel ke kategori lain; Anda diberi tahu. Artikel lama yang belum berkategori perlu
+diberi kategori sebelum dikirim ulang. Muhadhir memeriksanya: artikel **terbit setelah disetujui
 dua muhadhir**. Bila ada yang **meminta perbaikan**, baca catatannya, ubah, lalu kirim lagi (putaran
 baru). Setelah terbit, artikel dikirim ke editor website. Mengubah artikel yang sudah terbit membuat
 versi baru yang diperiksa lagi; versi lama tetap tayang sampai versi baru terbit. Anda dapat **menarik**

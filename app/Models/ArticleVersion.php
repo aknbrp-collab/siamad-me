@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\ArticleCategory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -14,6 +15,7 @@ use Illuminate\Support\Carbon;
  * @property int $article_id
  * @property int $version
  * @property string $title
+ * @property ArticleCategory|null $category
  * @property string|null $summary
  * @property string $body_md
  * @property list<string>|null $keywords
@@ -23,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property-read Article $article
  */
-#[Fillable(['article_id', 'version', 'title', 'summary', 'body_md', 'keywords', 'image_path', 'image_caption', 'published_by'])]
+#[Fillable(['article_id', 'version', 'title', 'category', 'summary', 'body_md', 'keywords', 'image_path', 'image_caption', 'published_by'])]
 class ArticleVersion extends Model
 {
     /**
@@ -31,7 +33,7 @@ class ArticleVersion extends Model
      */
     protected function casts(): array
     {
-        return ['version' => 'integer', 'keywords' => 'array'];
+        return ['version' => 'integer', 'keywords' => 'array', 'category' => ArticleCategory::class];
     }
 
     /**

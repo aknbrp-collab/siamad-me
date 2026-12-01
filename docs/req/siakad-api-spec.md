@@ -1,12 +1,12 @@
 # SIAKAD ⇄ CMS Integration API
 
-Version 1.2, 2026-11-08. Machine-readable version: [siakad-openapi.yaml](siakad-openapi.yaml). Changes since 1.0 are listed at the end.
+Version 1.3, 2026-12-01. Machine-readable version: [siakad-openapi.yaml](siakad-openapi.yaml). Changes since 1.0 are listed at the end.
 
 This document is the contract the SIAKAD project implements to work with the CMS:
 
 1. **Articles:**
-   - SIAKAD pushes published academic articles to the CMS, which keeps them in an approval inbox.
-   - After approval (Draft → Under Review → Approved for website publication) they appear in the Ma'had Aly website repository (`/publikasi`).
+   - SIAKAD pushes published articles to the CMS, which keeps them in an approval inbox.
+   - After approval (Draft → Under Review → Approved for website publication) they appear on the Ma'had Aly website: SIAKAD's own articles (`type: article`, 1.3) in the **Artikel** section under their category, academic publications in the repository (`/publikasi`).
    - SIAKAD can read each article's review status and public URL.
 2. **Tanya Hukum:**
    - A visitor asks on the website.
@@ -90,7 +90,8 @@ Idempotent on `id`: sending the same `id` again updates the stored article. Stat
 | Field | Type | Required | Notes |
 |---|---|---|---|
 | `id` | string ≤ 191 | yes | SIAKAD's stable article ID |
-| `type` | enum | no | `research` (default), `journal_article`, `bahtsul_masail`, `thesis`, `book` |
+| `type` | enum | no | `article` (1.3: an article written in SIAKAD), `research` (default), `journal_article`, `bahtsul_masail`, `thesis`, `book` |
+| `category` | enum | when `type` is `article` | (1.3) `kajian-hadits`, `kajian-umum` or `mozaik`: the section of the website's Artikel pages. Ignored for other types |
 | `title` | string ≤ 255 | yes | |
 | `authors` | string[] or string | yes | each name ≤ 255, e.g. `["Dr. H. Mahbub Ridwan, M.Ag."]` |
 | `year` | integer | yes | publication year, 1900 to next year |
@@ -103,7 +104,23 @@ Idempotent on `id`: sending the same `id` again updates the stored article. Stat
 | `image_url` | URL ≤ 2048 | no | (1.2) public JPEG of the article's picture, at most 1600 px wide; the URL changes when the picture changes, so it can be cached for good. Absent when the article has no picture |
 | `image_caption` | string ≤ 255 | no | (1.2) caption of the picture |
 
-Example:
+Example of a SIAKAD article (1.3):
+
+```json
+{
+  "id": "ART-2026-0007",
+  "type": "article",
+  "category": "kajian-hadits",
+  "title": "Sanad dan Matan: Dua Sisi Kritik Hadits",
+  "authors": ["Ahmad Fauzi"],
+  "year": 2026,
+  "abstract": "Mengapa kritik hadits menimbang sanad dan matan bersama-sama.",
+  "body_html": "<h2>Pendahuluan</h2><p>…</p>",
+  "keywords": ["hadits", "sanad"]
+}
+```
+
+Example of an academic publication:
 
 ```json
 {
@@ -283,6 +300,13 @@ With `SIAKAD_DRIVER=fake` (default), forwarding a question pretends SIAKAD accep
 - [ ] Log request IDs and CMS responses for support.
 
 ## Changes
+
+**1.3 (2026-12-01)**
+- New article type `article` for articles written in SIAKAD by mahasantri and muhadhir, and a new field `category`
+  (`kajian-hadits`, `kajian-umum`, `mozaik`), required with that type. The CMS shows these in their own **Artikel**
+  section, apart from academic publications (see `restructure-writing.md` for the CMS side).
+- Until a CMS supports 1.3, SIAKAD can keep sending `type: research` (its setting `CMS_ARTICLE_TYPE`); a CMS before
+  1.3 ignores `category`.
 
 **1.2 (2026-11-08)**
 - Articles may carry a picture: `image_url` and `image_caption` in §3.1. SIAKAD also puts the picture at the top of

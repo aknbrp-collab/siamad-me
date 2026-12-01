@@ -11,6 +11,7 @@ use App\Models\FeeRate;
 use App\Models\FeeType;
 use App\Models\Semester;
 use App\Models\User;
+use App\Support\BillFees;
 use App\Support\Money;
 use App\Support\Notify;
 use Illuminate\Support\Collection;
@@ -31,7 +32,7 @@ class AddFeeToBills
     /**
      * What would be added, per bill, and how many bills are skipped and why.
      *
-     * @return array{entries: Collection<int, array{bill: Bill, class: string, amount: int, discount: int, lines: list<array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null}>}>, skipped: array{has_fee: int, no_rate: int, once: int}}
+     * @return array{entries: Collection<int, array{bill: Bill, class: string, amount: int, discount: int, lines: list<array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null, covers?: list<int>|null}>}>, skipped: array{has_fee: int, no_rate: int, once: int}}
      */
     public function preview(FeeType $feeType, Semester $semester): array
     {
@@ -93,15 +94,20 @@ class AddFeeToBills
             $lines = [$line];
 
             $discount = 0;
-            $gross = (int) $bill->lines->where('amount', '>', 0)->sum('amount') + $amount;
-            $given = (int) -$bill->lines->where('amount', '<', 0)->sum('amount');
+            $fees = $bill->lines->where('amount', '>', 0)->sortBy('id')
+                ->mapWithKeys(fn (BillLine $existing) => [$existing->id => ['fee_type_id' => $existing->fee_type_id, 'amount' => $existing->amount]])->all();
+            $fees['new'] = ['fee_type_id' => $feeType->id, 'amount' => $amount];
+            $given = $bill->lines->where('amount', '<', 0)->sortBy('id')
+                ->map(fn (BillLine $existing) => ['covers' => $existing->covers, 'amount' => -$existing->amount])->values()->all();
 
-            // Each scholarship covers the larger bill as it would have when generated.
+            // Each scholarship covers the larger bill as it would have when generated, but only on the fees its
+            // discount covers (after-deploy D65): a fee it does not cover gets nothing.
             foreach ($bill->lines->whereNotNull('scholarship_award_id')->groupBy('scholarship_award_id') as $awardLines) {
                 $award = $awardLines->first()->scholarshipAward;
+                $covers = $awardLines->first()->covers;
                 $extra = min(
-                    $award->scholarship->discountFor($gross) - (int) -$awardLines->sum('amount'),
-                    $gross - $given - $discount,
+                    $award->scholarship->discountFor(BillFees::coveredGross($fees, $covers)) - (int) -$awardLines->sum('amount'),
+                    BillFees::room($fees, $given, $covers),
                 );
 
                 if ($extra > 0) {
@@ -110,7 +116,9 @@ class AddFeeToBills
                         'scholarship_award_id' => $award->id,
                         'description' => __('Scholarship: :name (:fee)', ['name' => $award->scholarship->name, 'fee' => $feeType->name]),
                         'amount' => -$extra,
+                        'covers' => $covers,
                     ];
+                    $given[] = ['covers' => $covers, 'amount' => $extra];
                     $discount += $extra;
                 }
             }

@@ -20,10 +20,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $amount
  * @property int|null $max_installments The fee's instalment limit when the bill was made (null: no fee)
  * @property int|null $months Months billed, for a monthly fee
+ * @property list<int>|null $covers A discount line's fee types when it was made (after-deploy D65); null: every fee
  * @property-read Bill $bill
  * @property-read ScholarshipAward|null $scholarshipAward
  */
-#[Fillable(['bill_id', 'fee_type_id', 'scholarship_award_id', 'description', 'amount', 'max_installments', 'months'])]
+#[Fillable(['bill_id', 'fee_type_id', 'scholarship_award_id', 'description', 'amount', 'max_installments', 'months', 'covers'])]
 class BillLine extends Model
 {
     use Auditable;
@@ -37,6 +38,7 @@ class BillLine extends Model
     {
         return [
             'amount' => 'integer',
+            'covers' => 'array',
         ];
     }
 

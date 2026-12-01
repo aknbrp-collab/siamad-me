@@ -6,8 +6,10 @@ use App\Concerns\Auditable;
 use App\Enums\ScholarshipType;
 use App\Support\Money;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $quota Maximum number of mahasantri; null is unlimited.
  * @property bool $is_active
  * @property-read AcademicYear $academicYear
+ * @property-read Collection<int, FeeType> $feeTypes The fees it covers (after-deploy D65); none: every fee
  */
 #[Fillable(['academic_year_id', 'name', 'funding_source', 'type', 'value', 'quota', 'is_active'])]
 class Scholarship extends Model
@@ -51,7 +54,28 @@ class Scholarship extends Model
     }
 
     /**
-     * The discount this scholarship gives on a bill of the given gross amount.
+     * The fee types it covers, or null for every fee.
+     *
+     * @return list<int>|null
+     */
+    public function covers(): ?array
+    {
+        $ids = $this->feeTypes->modelKeys();
+        sort($ids);
+
+        return $ids === [] ? null : array_map('intval', $ids);
+    }
+
+    /**
+     * What it covers, for labels: "semua biaya" or the fee names.
+     */
+    public function coverageLabel(): string
+    {
+        return $this->feeTypes->isEmpty() ? __('all fees') : $this->feeTypes->sortBy('name')->pluck('name')->implode(', ');
+    }
+
+    /**
+     * The discount this scholarship gives on the given gross amount of the fees it covers.
      */
     public function discountFor(int $gross): int
     {
@@ -79,6 +103,14 @@ class Scholarship extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    /**
+     * @return BelongsToMany<FeeType, $this>
+     */
+    public function feeTypes(): BelongsToMany
+    {
+        return $this->belongsToMany(FeeType::class);
     }
 
     /**

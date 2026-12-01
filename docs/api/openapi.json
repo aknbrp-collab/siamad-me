@@ -10339,7 +10339,7 @@
         "/articles": {
             "post": {
                 "operationId": "v1.articles.store",
-                "description": "`keywords`: comma separated. Saved as a draft.",
+                "description": "`category`: `kajian-hadits`, `kajian-umum` or `mozaik` (needed to submit or publish, not to save a draft).\n`keywords`: comma separated. Saved as a draft.",
                 "summary": "Write an article",
                 "tags": [
                     "Articles"
@@ -10374,6 +10374,17 @@
                                     "title": {
                                         "type": "string",
                                         "maxLength": 255
+                                    },
+                                    "category": {
+                                        "anyOf": [
+                                            {
+                                                "description": "kajian-hadits, kajian-umum or mozaik.",
+                                                "$ref": "#/components/schemas/ArticleCategory"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     },
                                     "summary": {
                                         "type": [
@@ -10424,6 +10435,31 @@
                                                 },
                                                 "title": {
                                                     "type": "string"
+                                                },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
                                                 },
                                                 "status": {
                                                     "type": "string",
@@ -10618,6 +10654,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -10714,6 +10752,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -10907,6 +10970,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -11011,6 +11076,17 @@
                                         "type": "string",
                                         "maxLength": 255
                                     },
+                                    "category": {
+                                        "anyOf": [
+                                            {
+                                                "description": "kajian-hadits, kajian-umum or mozaik.",
+                                                "$ref": "#/components/schemas/ArticleCategory"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
+                                    },
                                     "summary": {
                                         "type": [
                                             "string",
@@ -11067,6 +11143,31 @@
                                                 },
                                                 "title": {
                                                     "type": "string"
+                                                },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
                                                 },
                                                 "status": {
                                                     "type": "string",
@@ -11261,6 +11362,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -11434,6 +11537,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -11627,6 +11755,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -11723,6 +11853,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -11916,6 +12071,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -12011,6 +12168,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -12204,6 +12386,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -12299,6 +12483,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -12492,6 +12701,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -12531,7 +12742,7 @@
         "/articles/{article}/review": {
             "post": {
                 "operationId": "v1.articles.review",
-                "description": "`approve: true` approves (the second approval publishes); `false` asks for changes, with a `note`.",
+                "description": "`approve: true` approves (the second approval publishes); `false` asks for changes, with a `note`. When\napproving, `category` may put the article in another category; the author is told.",
                 "summary": "Review (muhadhir)",
                 "tags": [
                     "Articles"
@@ -12581,6 +12792,16 @@
                                             "null"
                                         ],
                                         "maxLength": 5000
+                                    },
+                                    "category": {
+                                        "anyOf": [
+                                            {
+                                                "$ref": "#/components/schemas/ArticleCategory"
+                                            },
+                                            {
+                                                "type": "null"
+                                            }
+                                        ]
                                     }
                                 },
                                 "required": [
@@ -12612,6 +12833,31 @@
                                                 },
                                                 "title": {
                                                     "type": "string"
+                                                },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
                                                 },
                                                 "status": {
                                                     "type": "string",
@@ -12806,6 +13052,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -12905,6 +13153,31 @@
                                                 "title": {
                                                     "type": "string"
                                                 },
+                                                "category": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "kajian-hadits | kajian-umum | mozaik, or null for articles from before categories.",
+                                                    "enum": [
+                                                        "kajian-hadits",
+                                                        "kajian-umum",
+                                                        "mozaik",
+                                                        null
+                                                    ]
+                                                },
+                                                "category_label": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "enum": [
+                                                        "Kajian Hadits",
+                                                        "Kajian Umum",
+                                                        "Mozaik",
+                                                        null
+                                                    ]
+                                                },
                                                 "status": {
                                                     "type": "string",
                                                     "enum": [
@@ -13098,6 +13371,8 @@
                                                 "id",
                                                 "code",
                                                 "title",
+                                                "category",
+                                                "category_label",
                                                 "status",
                                                 "status_label",
                                                 "submitted_at",
@@ -26817,7 +27092,7 @@
             },
             "post": {
                 "operationId": "v1.finance.scholarships.save",
-                "description": "`academic_year_id`, `name`, `funding_source`, `type` (full, percent, fixed), `value`, `quota`.",
+                "description": "`academic_year_id`, `name`, `funding_source`, `type` (full, percent, fixed), `value`, `quota`, and\n`fee_type_ids`: the fee types it covers (empty for every fee; leave it out to keep them as they are).",
                 "summary": "Add or change a scholarship",
                 "tags": [
                     "Keuangan"
@@ -26884,6 +27159,15 @@
                                             "boolean",
                                             "null"
                                         ]
+                                    },
+                                    "fee_type_ids": {
+                                        "type": [
+                                            "array",
+                                            "null"
+                                        ],
+                                        "items": {
+                                            "type": "string"
+                                        }
                                     }
                                 },
                                 "required": [
@@ -27187,8 +27471,8 @@
         "/finance/scholarship-awards/{award}": {
             "delete": {
                 "operationId": "v1.finance.scholarships.revoke",
-                "description": "Only while its bill has no payments.",
-                "summary": "Revoke an award",
+                "description": "With a `reason`, in an open semester. The award stays listed as cancelled; its discount leaves the bill\n(a paid bill becomes partly paid), and the mahasantri and wali are told.",
+                "summary": "Cancel an award",
                 "tags": [
                     "Keuangan"
                 ],
@@ -27200,6 +27484,15 @@
                         "description": "The award ID",
                         "schema": {
                             "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "reason",
+                        "in": "query",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 500
                         }
                     },
                     {
@@ -27224,6 +27517,9 @@
                 "responses": {
                     "204": {
                         "description": "No content"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "404": {
                         "$ref": "#/components/responses/ModelNotFoundException"
@@ -30772,6 +31068,16 @@
             }
         },
         "schemas": {
+            "ArticleCategory": {
+                "type": "string",
+                "description": "Where an article belongs on the website (after-deploy D61). The value is the slug sent to the CMS.\n",
+                "enum": [
+                    "kajian-hadits",
+                    "kajian-umum",
+                    "mozaik"
+                ],
+                "title": "ArticleCategory"
+            },
             "AssignmentResource": {
                 "type": "object",
                 "properties": {

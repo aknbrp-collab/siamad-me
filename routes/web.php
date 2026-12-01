@@ -244,11 +244,12 @@ Route::middleware('portal')->group(function () {
     Route::middleware('role:teacher,student')->group(function () {
         Route::livewire('articles', 'pages::articles.index')->name('articles.mine');
         Route::livewire('articles/new', 'pages::articles.edit')->name('articles.create');
-        Route::livewire('articles/{article}/edit', 'pages::articles.edit')->name('articles.edit');
+        Route::livewire('articles/{article}/edit', 'pages::articles.edit')->whereNumber('article')->name('articles.edit');
     });
     Route::livewire('articles/review', 'pages::articles.review')->middleware('role:teacher')->name('articles.review');
-    Route::livewire('articles/{article}', 'pages::articles.show')->name('articles.show');
-    Route::get('articles/{article}/image', [ArticleImageController::class, 'show'])->name('articles.image');
+    // A mistyped address (e.g. /articles/create) is a 404, not a database error on PostgreSQL.
+    Route::livewire('articles/{article}', 'pages::articles.show')->whereNumber('article')->name('articles.show');
+    Route::get('articles/{article}/image', [ArticleImageController::class, 'show'])->whereNumber('article')->name('articles.image');
 
     // LPPPK (v5 D28): channels for every active mahasantri and muhadhir (checked by the page), moderation for staff.
     Route::livewire('lpppk', 'pages::lpppk.index')->name('lpppk');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Articles\ManageArticles;
+use App\Enums\ArticleCategory;
 use App\Enums\ArticleStatus;
 use App\Enums\Role;
 use App\Models\Article;
@@ -19,10 +20,14 @@ new #[Title('Article')] class extends Component {
 
     public string $reviewNote = '';
 
+    /** The category a reviewer approves the article in (D61); starts as the author's choice. */
+    public string $reviewCategory = '';
+
     public function mount(Article $article): void
     {
         abort_unless(ManageArticles::canView(auth()->user(), $article), 403);
         $this->article = $article;
+        $this->reviewCategory = (string) $article->category?->value;
     }
 
     #[Computed]
@@ -80,7 +85,7 @@ new #[Title('Article')] class extends Component {
     public function review(bool $approve, ManageArticles $manage): void
     {
         $this->resetErrorBag();
-        $manage->review($this->article, auth()->user(), $approve, $this->reviewNote);
+        $manage->review($this->article, auth()->user(), $approve, $this->reviewNote, ArticleCategory::tryFrom($this->reviewCategory));
         $this->reviewNote = '';
         $this->refreshArticle($approve ? __('Approved.') : __('Sent back to the author with your note.'));
     }
@@ -98,6 +103,14 @@ new #[Title('Article')] class extends Component {
     public function resend(): void
     {
         abort_unless($this->seesWebsite && CmsClient::enabled() && $this->article->status === ArticleStatus::Published, 403);
+
+        // Articles from before categories (D62) get one before they go to the website again.
+        if ($this->article->category === null) {
+            $this->addError('article', __('Choose a category (Kajian Hadits, Kajian Umum or Mozaik) first: edit the article.'));
+
+            return;
+        }
+
         PushArticle::dispatch($this->article->id);
         Flux::toast(variant: 'success', text: __('Queued. The website status updates in a minute or two.'));
     }
@@ -140,8 +153,20 @@ new #[Title('Article')] class extends Component {
                 @if ($article->code) · <span class="font-mono text-xs">{{ $article->code }}</span> @endif
             </flux:text>
         </div>
-        <flux:badge :color="$article->status->color()">{{ $article->status->label() }}</flux:badge>
+        <div class="flex items-center gap-2">
+            @if ($article->category)
+                <flux:badge color="indigo" data-test="article-category">{{ $article->category->label() }}</flux:badge>
+            @endif
+            <flux:badge :color="$article->status->color()">{{ $article->status->label() }}</flux:badge>
+        </div>
     </div>
+
+    @if ($this->mine && $article->category === null && $article->status !== ArticleStatus::InReview)
+        <flux:callout icon="tag" color="amber" class="mb-4" data-test="choose-category"
+            :text="$article->published_at
+                ? __('Choose a category before sending it again: edit the article. The published version stays online meanwhile.')
+                : __('Choose a category before sending or publishing: edit the article.')" />
+    @endif
 
     @error('article')
         <flux:callout variant="danger" icon="exclamation-triangle" class="mb-4" :text="$message" />
@@ -236,6 +261,12 @@ new #[Title('Article')] class extends Component {
     @if ($this->canReview)
         <flux:card class="mb-8 space-y-3" data-test="review-form">
             <flux:heading>{{ __('Your review') }}</flux:heading>
+            <flux:radio.group wire:model="reviewCategory" :label="__('Category')" variant="segmented" size="sm" data-test="review-category">
+                @foreach (ArticleCategory::cases() as $case)
+                    <flux:radio :value="$case->value" :label="$case->label()" />
+                @endforeach
+            </flux:radio.group>
+            <flux:text class="text-xs">{{ __('When you approve, you may put the article in another category; the author is told.') }}</flux:text>
             <flux:textarea wire:model="reviewNote" :label="__('Note for the author')" rows="3" :description:trailing="__('Required when you ask for changes.')" />
             <flux:error name="reviewNote" />
             <flux:error name="review" />
@@ -256,6 +287,9 @@ new #[Title('Article')] class extends Component {
                         <flux:badge size="sm" :color="$review->approved() ? 'green' : 'amber'">{{ $review->approved() ? __('Approved') : __('Changes asked') }}</flux:badge>
                         <span class="text-xs text-zinc-500">{{ __('Round :round', ['round' => $review->round]) }} · {{ $review->created_at->translatedFormat('j M Y H:i') }}</span>
                     </div>
+                    @if ($review->category)
+                        <div class="mt-1 text-xs text-zinc-500">{{ __('Moved to :category', ['category' => $review->category->label()]) }}</div>
+                    @endif
                     @if ($review->note)
                         <div class="mt-1 whitespace-pre-line text-zinc-600 dark:text-zinc-300">{{ $review->note }}</div>
                     @endif

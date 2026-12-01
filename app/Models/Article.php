@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\Auditable;
+use App\Enums\ArticleCategory;
 use App\Enums\ArticleStatus;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Support\Str;
  * @property string|null $code Stable id for the CMS, given on the first publication
  * @property int $user_id
  * @property string $title
+ * @property ArticleCategory|null $category Where it belongs on the website (after-deploy D61)
  * @property string|null $summary
  * @property string $body_md Markdown
  * @property list<string>|null $keywords
@@ -41,7 +43,7 @@ use Illuminate\Support\Str;
  * @property Carbon $updated_at
  * @property-read User $author
  */
-#[Fillable(['code', 'user_id', 'title', 'summary', 'body_md', 'keywords', 'image_path', 'image_caption', 'status', 'review_round', 'submitted_at', 'published_at', 'withdrawn_at',
+#[Fillable(['code', 'user_id', 'title', 'category', 'summary', 'body_md', 'keywords', 'image_path', 'image_caption', 'status', 'review_round', 'submitted_at', 'published_at', 'withdrawn_at',
     'cms_id', 'cms_status', 'cms_review_note', 'cms_public_url', 'cms_changes_pending', 'cms_sent_version', 'cms_sent_at', 'cms_checked_at', 'cms_error'])]
 class Article extends Model
 {
@@ -63,6 +65,7 @@ class Article extends Model
         return [
             'keywords' => 'array',
             'status' => ArticleStatus::class,
+            'category' => ArticleCategory::class,
             'review_round' => 'integer',
             'submitted_at' => 'datetime',
             'published_at' => 'datetime',

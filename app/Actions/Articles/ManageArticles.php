@@ -2,6 +2,7 @@
 
 namespace App\Actions\Articles;
 
+use App\Enums\ArticleCategory;
 use App\Enums\ArticleStatus;
 use App\Enums\Role;
 use App\Enums\StudentStatus;
@@ -18,6 +19,7 @@ use App\Support\Upload;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -59,8 +61,9 @@ class ManageArticles
     /**
      * Create or change the working copy.
      *
-     * @param  array<string, mixed>  $input  title, summary, body, keywords (comma separated), and the optional
-     *                                       picture (v7 D48): image (an upload), image_caption, remove_image
+     * @param  array<string, mixed>  $input  title, category (D61; a draft may be saved without it), summary, body,
+     *                                       keywords (comma separated), and the optional picture (v7 D48):
+     *                                       image (an upload), image_caption, remove_image
      */
     public function save(?Article $article, User $author, array $input): Article
     {
@@ -78,6 +81,7 @@ class ManageArticles
 
         $data = Validator::make($input, [
             'title' => ['required', 'string', 'max:255'],
+            'category' => ['nullable', Rule::enum(ArticleCategory::class)],
             'summary' => ['nullable', 'string', 'max:2000'],
             'body' => ['required', 'string', 'min:50', 'max:200000'],
             'keywords' => ['nullable', 'string', 'max:500'],
@@ -85,7 +89,7 @@ class ManageArticles
             'image_caption' => ['nullable', 'string', 'max:255'],
             'remove_image' => ['nullable', 'boolean'],
         ], [], [
-            'title' => __('title'), 'summary' => __('summary'), 'body' => __('text'), 'keywords' => __('keywords'),
+            'title' => __('title'), 'category' => __('category'), 'summary' => __('summary'), 'body' => __('text'), 'keywords' => __('keywords'),
             'image' => __('picture'), 'image_caption' => __('caption'),
         ])->validate();
 
@@ -103,6 +107,7 @@ class ManageArticles
 
         $article->fill([
             'title' => trim($data['title']),
+            'category' => filled($data['category'] ?? null) ? ArticleCategory::from($data['category']) : null,
             'summary' => filled($data['summary'] ?? null) ? trim($data['summary']) : null,
             'body_md' => trim($data['body']),
             'keywords' => $keywords === [] ? null : $keywords,
@@ -139,6 +144,8 @@ class ManageArticles
             $this->fail('article', __('Only a draft or an article with requested changes can be sent for review.'));
         }
 
+        $this->ensureCategory($article);
+
         $article->update(['status' => ArticleStatus::InReview, 'review_round' => $article->review_round + 1, 'submitted_at' => now()]);
 
         Notify::send(
@@ -169,14 +176,17 @@ class ManageArticles
             $this->fail('article', __('This version is already published.'));
         }
 
+        $this->ensureCategory($article);
+
         return $this->doPublish($article, $author);
     }
 
     /**
      * A muhadhir's decision in the current round. Two approvals publish it;
-     * asking for changes sends it back to the author.
+     * asking for changes sends it back to the author. A muhadhir who approves
+     * may put the article in another category (D61); the review records it.
      */
-    public function review(Article $article, User $reviewer, bool $approve, ?string $note): void
+    public function review(Article $article, User $reviewer, bool $approve, ?string $note, ?ArticleCategory $category = null): void
     {
         if (! self::isMuhadhir($reviewer) || $reviewer->id === $article->user_id) {
             $this->fail('review', __('Only another muhadhir can review this article.'));
@@ -192,7 +202,7 @@ class ManageArticles
             $this->fail('reviewNote', __('Tell the author what to change (at least 5 characters).'));
         }
 
-        DB::transaction(function () use ($article, $reviewer, $approve, $note) {
+        DB::transaction(function () use ($article, $reviewer, $approve, $note, $category) {
             // One decision per muhadhir per round; the lock keeps two approvals from publishing twice.
             $article = Article::query()->whereKey($article->id)->lockForUpdate()->firstOrFail();
 
@@ -204,13 +214,20 @@ class ManageArticles
                 $this->fail('review', __('You already reviewed this round.'));
             }
 
+            $moved = $approve && $category !== null && $category !== $article->category;
+
             ArticleReview::create([
                 'article_id' => $article->id,
                 'round' => $article->review_round,
                 'reviewer_id' => $reviewer->id,
                 'decision' => $approve ? 'approved' : 'changes',
                 'note' => $note !== '' ? $note : null,
+                'category' => $moved ? $category : null,
             ]);
+
+            if ($moved) {
+                $article->update(['category' => $category]);
+            }
 
             if (! $approve) {
                 $article->update(['status' => ArticleStatus::ChangesRequested]);
@@ -225,6 +242,10 @@ class ManageArticles
                 $this->doPublish($article, $reviewer);
             } else {
                 $this->tellAuthor($article, __('Approved by :name: :title', ['name' => $reviewer->name, 'title' => $article->title]), __('One more approval publishes it.'), $reviewer);
+            }
+
+            if ($moved) {
+                $this->tellAuthor($article, __('Category changed: :title', ['title' => $article->title]), __(':name put it in :category.', ['name' => $reviewer->name, 'category' => $category->label()]), $reviewer);
             }
         });
     }
@@ -282,6 +303,7 @@ class ManageArticles
                 'article_id' => $article->id,
                 'version' => $number,
                 'title' => $article->title,
+                'category' => $article->category,
                 'summary' => $article->summary,
                 'body_md' => $article->body_md,
                 'keywords' => $article->keywords,
@@ -303,6 +325,16 @@ class ManageArticles
     private function tellAuthor(Article $article, string $title, string $body, User $by): void
     {
         Notify::send([$article->author], 'article', $title, $body, route('articles.show', $article), 'document-text', $by);
+    }
+
+    /**
+     * Submitting or publishing needs a category (D61); older articles get one when they are next published (D62).
+     */
+    private function ensureCategory(Article $article): void
+    {
+        if ($article->category === null) {
+            $this->fail('article', __('Choose a category (Kajian Hadits, Kajian Umum or Mozaik) first: edit the article.'));
+        }
     }
 
     private function ensureAuthor(Article $article, User $user): void

@@ -295,7 +295,8 @@ API_DOCS_PUBLIC=false
 CMS_WEBHOOK_URL=
 CMS_WEBHOOK_SECRET=
 SIAKAD_API_KEY=
-CMS_ARTICLE_TYPE=article
+# The CMS accepts research, journal_article, bahtsul_masail, thesis or book (not "article").
+CMS_ARTICLE_TYPE=research
 ENV
     chown www-data:www-data "$ENV_FILE"
     chmod 640 "$ENV_FILE"

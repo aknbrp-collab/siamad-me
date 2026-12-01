@@ -38,7 +38,9 @@ new #[Title('CMS integration')] class extends Component {
             ['label' => __('CMS address'), 'ok' => filled(config('services.cms.url')), 'detail' => (string) (config('services.cms.url') ?: __('CMS_WEBHOOK_URL is empty: the integration is off.'))],
             ['label' => __('Shared secret'), 'ok' => mb_strlen($secret) >= 32, 'detail' => $secret === '' ? __('CMS_WEBHOOK_SECRET is empty.') : (mb_strlen($secret) >= 32 ? __(':count characters', ['count' => mb_strlen($secret)]) : __('Too short: use at least 32 random characters (openssl rand -hex 32).'))],
             ['label' => __('API key for the CMS'), 'ok' => filled(config('services.cms.api_key')), 'detail' => filled(config('services.cms.api_key')) ? __('Set') : __('SIAKAD_API_KEY is empty: the CMS cannot forward Tanya Hukum questions.')],
-            ['label' => __('Article type sent'), 'ok' => true, 'detail' => (string) config('services.cms.article_type')],
+            ['label' => __('Article type sent'), 'ok' => true, 'detail' => config('services.cms.article_type') === 'article'
+                ? __('article, with its category (Kajian Hadits, Kajian Umum, Mozaik): needs a CMS with the Artikel section (contract 1.3).')
+                : __(':type: articles reach the CMS as publications and their category is not used. Set CMS_ARTICLE_TYPE=article once the CMS has its Artikel section (contract 1.3).', ['type' => (string) config('services.cms.article_type')])],
             ['label' => __('Queue worker'), 'ok' => ! $stuck, 'detail' => $stuck
                 ? __(':count calls wait for more than 5 minutes: the scheduler (php artisan schedule:run every minute) or a queue worker is not running.', ['count' => $waiting])
                 : trans_choice(':count call waiting|:count calls waiting', $waiting)],

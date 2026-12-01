@@ -29,6 +29,7 @@ function pictureArticleInput(array $overrides = []): array
 {
     return [
         'title' => 'Hikmah Zakat Fitrah',
+        'category' => 'kajian-umum',
         'summary' => 'Mengapa zakat fitrah dibayar sebelum shalat Id.',
         'body' => "## Pendahuluan\n\nZakat fitrah adalah kewajiban setiap muslim yang menemui akhir Ramadhan. **Hikmahnya** menyucikan orang yang berpuasa.",
         'keywords' => 'zakat',
@@ -125,6 +126,7 @@ test('the edit page uploads, captions and removes the picture', function () {
 
     Livewire::test('pages::articles.edit')
         ->set('title', 'Adab Menuntut Ilmu')
+        ->set('category', 'mozaik')
         ->set('body', str_repeat('Menuntut ilmu dengan adab adalah jalan para ulama. ', 3))
         ->set('image', UploadedFile::fake()->image('kitab.jpg', 1000, 700))
         ->assertSeeHtml('data-test="image-preview"')

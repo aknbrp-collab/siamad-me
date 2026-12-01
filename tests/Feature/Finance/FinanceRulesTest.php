@@ -99,7 +99,7 @@ test('scholarships discount the bill and respect their quota', function () {
     expect(fn () => $awards->award($scholarship, $other, $this->semester, $this->cashier))->toThrow(ValidationException::class);
 });
 
-test('a scholarship awarded after billing is added to the bill, and revoking removes it', function () {
+test('a scholarship awarded after billing is added to the bill, and cancelling removes it', function () {
     app(GenerateBills::class)->handle($this->semester);
     $full = Scholarship::create([
         'academic_year_id' => $this->semester->academic_year_id, 'name' => 'Beasiswa Penuh', 'funding_source' => 'Pemerintah',
@@ -109,7 +109,7 @@ test('a scholarship awarded after billing is added to the bill, and revoking rem
     $award = app(ManageScholarshipAwards::class)->award($full, $this->student, $this->semester, $this->cashier);
     expect(billFor($this->student))->net_amount->toBe(0)->status->toBe(BillStatus::Paid);
 
-    app(ManageScholarshipAwards::class)->revoke($award);
+    app(ManageScholarshipAwards::class)->cancel($award, $this->cashier, 'Salah input');
     expect(billFor($this->student))->net_amount->toBe(1_500_000)->status->toBe(BillStatus::Unpaid);
 });
 

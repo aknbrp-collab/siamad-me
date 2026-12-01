@@ -6,12 +6,15 @@ use App\Enums\BillStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\StudentStatus;
 use App\Models\Bill;
+use App\Models\BillLine;
 use App\Models\Scholarship;
 use App\Models\ScholarshipAward;
 use App\Models\Semester;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\BillFees;
 use App\Support\Money;
+use App\Support\Notify;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -38,11 +41,12 @@ class ManageScholarshipAwards
         }
 
         return DB::transaction(function () use ($scholarship, $student, $semester, $approver, $note) {
-            if ($scholarship->awards()->where('student_id', $student->id)->where('semester_id', $semester->id)->exists()) {
+            if ($scholarship->awards()->live()->where('student_id', $student->id)->where('semester_id', $semester->id)->exists()) {
                 $this->fail(__('This mahasantri already has this scholarship for the semester.'));
             }
 
-            $recipients = $scholarship->awards()->distinct()->pluck('student_id');
+            // Cancelled awards free their place in the quota (after-deploy D66).
+            $recipients = $scholarship->awards()->live()->distinct()->pluck('student_id');
 
             if ($scholarship->quota !== null && ! $recipients->contains($student->id) && $recipients->count() >= $scholarship->quota) {
                 $this->fail(__('The quota of :quota mahasantri is full.', ['quota' => $scholarship->quota]));
@@ -58,15 +62,23 @@ class ManageScholarshipAwards
             $bill = $this->liveBill($student, $semester);
 
             if ($bill !== null) {
-                $amount = min($scholarship->discountFor($bill->gross_amount), $bill->net_amount);
+                // On the fees it covers (after-deploy D65), after the discounts already on the bill.
+                $bill->load('lines');
+                $covers = $scholarship->loadMissing('feeTypes')->covers();
+                $fees = $bill->lines->where('amount', '>', 0)->sortBy('id')
+                    ->mapWithKeys(fn (BillLine $line) => [$line->id => ['fee_type_id' => $line->fee_type_id, 'amount' => $line->amount]])->all();
+                $given = $bill->lines->where('amount', '<', 0)->sortBy('id')
+                    ->map(fn (BillLine $line) => ['covers' => $line->covers, 'amount' => -$line->amount])->values()->all();
+                $amount = BillFees::scholarshipDiscount($scholarship, $fees, $given, $covers);
 
                 if ($amount > 0) {
                     $this->ensureCovers($bill, $bill->net_amount - $amount);
 
                     $bill->lines()->create([
                         'scholarship_award_id' => $award->id,
-                        'description' => __('Scholarship: :name', ['name' => $scholarship->name]),
+                        'description' => app(GenerateBills::class)->discountText($scholarship),
                         'amount' => -$amount,
+                        'covers' => $covers,
                     ]);
                     $bill->recalculate();
                 }
@@ -77,24 +89,58 @@ class ManageScholarshipAwards
     }
 
     /**
-     * Withdraw an award and remove its discount from the bill.
+     * Cancel an award with a reason (after-deploy D66, D67). It stays on record as cancelled; its discount leaves
+     * the bill, which may then owe again (a paid bill becomes partly paid). The mahasantri and wali are told.
      */
-    public function revoke(ScholarshipAward $award): void
+    public function cancel(ScholarshipAward $award, User $by, string $reason): void
     {
-        $award->loadMissing(['semester', 'billLine.bill']);
+        $award->loadMissing(['semester', 'scholarship', 'student.user', 'student.guardians.user']);
         $award->semester->assertOpen();
+        $reason = trim($reason);
 
-        DB::transaction(function () use ($award) {
-            $line = $award->billLine;
+        if (mb_strlen($reason) < 3) {
+            throw ValidationException::withMessages(['cancelReason' => __('Give the reason for cancelling (at least 3 characters).')]);
+        }
 
-            if ($line !== null) {
-                $bill = $line->bill;
-                $line->delete();
-                $bill->recalculate();
+        $bill = DB::transaction(function () use ($award, $by, $reason) {
+            $award = ScholarshipAward::query()->whereKey($award->id)->lockForUpdate()->firstOrFail();
+
+            if ($award->isCancelled()) {
+                $this->fail(__('This award is already cancelled.'));
             }
 
-            $award->delete();
+            $lines = $award->billLines()->with('bill')->get()->filter(fn ($line) => $line->bill->status !== BillStatus::Void);
+            $bill = $lines->first()?->bill;
+
+            foreach ($lines as $line) {
+                $line->delete();
+            }
+
+            $bill?->recalculate();
+            $award->update(['cancelled_at' => now(), 'cancelled_by' => $by->id, 'cancel_reason' => $reason]);
+
+            return $bill;
         });
+
+        if ($bill !== null) {
+            $student = $award->student;
+            $bill->refresh();
+
+            Notify::send(
+                [$student->user, ...$student->guardians->pluck('user')],
+                'payment',
+                __('Scholarship cancelled: :name', ['name' => $award->scholarship->name]),
+                __(':reason. Bill :number now totals :total; :left is left to pay.', [
+                    'reason' => $reason,
+                    'number' => $bill->number,
+                    'total' => Money::format($bill->net_amount),
+                    'left' => Money::format($bill->outstanding()),
+                ]),
+                fn (User $user) => route($user->is($student->user) ? 'mahasantri.bills' : 'wali.bills'),
+                'document-currency-dollar',
+                $by,
+            );
+        }
     }
 
     private function liveBill(Student $student, Semester $semester): ?Bill

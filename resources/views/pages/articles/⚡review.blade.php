@@ -43,7 +43,7 @@ new #[Title('Article review')] class extends Component {
                 <span class="min-w-0 flex-1">
                     <span class="block truncate font-medium">{{ $article->title }}</span>
                     <span class="block truncate text-xs text-zinc-500">
-                        {{ $article->author->name }} · {{ __('sent :time', ['time' => $article->submitted_at?->diffForHumans()]) }}
+                        {{ $article->category?->label() }} · {{ $article->author->name }} · {{ __('sent :time', ['time' => $article->submitted_at?->diffForHumans()]) }}
                         · {{ __(':count of :needed approvals', ['count' => $round->where('decision', 'approved')->count(), 'needed' => ManageArticles::APPROVALS_NEEDED]) }}
                     </span>
                 </span>

@@ -48,6 +48,7 @@ new #[Title('My articles')] class extends Component {
                 <span class="min-w-0 flex-1">
                     <span class="block truncate font-medium">{{ $article->title }}</span>
                     <span class="block truncate text-xs text-zinc-500">
+                        {{ $article->category?->label() ?? __('No category yet') }} ·
                         {{ __('Changed :time', ['time' => $article->updated_at->diffForHumans()]) }}
                         @if ($article->published_at && $article->status !== \App\Enums\ArticleStatus::Published && $article->status !== \App\Enums\ArticleStatus::Withdrawn)
                             · {{ __('the published version stays online') }}

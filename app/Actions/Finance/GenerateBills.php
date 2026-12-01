@@ -9,9 +9,11 @@ use App\Models\Bill;
 use App\Models\ClassEnrollment;
 use App\Models\FeeRate;
 use App\Models\FeeType;
+use App\Models\Scholarship;
 use App\Models\ScholarshipAward;
 use App\Models\Semester;
 use App\Models\Setting;
+use App\Support\BillFees;
 use App\Support\NumberSequence;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -25,7 +27,7 @@ class GenerateBills
      * What would be billed: one entry per enrolled, active mahasantri without
      * a live bill this semester.
      *
-     * @return Collection<int, array{enrollment: ClassEnrollment, lines: list<array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null}>, gross: int, discount: int, net: int}>
+     * @return Collection<int, array{enrollment: ClassEnrollment, lines: list<array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null, covers?: list<int>|null}>, gross: int, discount: int, net: int}>
      */
     public function preview(Semester $semester): Collection
     {
@@ -60,7 +62,8 @@ class GenerateBills
             ->map(fn ($rows) => $rows->map(fn ($row) => (int) $row->fee_type_id)->all());
 
         $awards = ScholarshipAward::query()
-            ->with('scholarship')
+            ->live()
+            ->with('scholarship.feeTypes')
             ->where('semester_id', $semester->id)
             ->whereHas('scholarship', fn ($query) => $query->where('is_active', true))
             ->get()
@@ -91,12 +94,18 @@ class GenerateBills
             }
 
             $discount = 0;
+            $fees = array_map(fn (array $line) => ['fee_type_id' => $line['fee_type_id'], 'amount' => $line['amount']], $lines);
+            $given = [];
 
+            // Each scholarship on the fees it covers (after-deploy D65), never more than is left of them.
             foreach ($awards->get($enrollment->student_id, collect()) as $award) {
-                $amount = $this->cap($award->scholarship->discountFor($gross), $gross - $discount);
+                $scholarship = $award->scholarship;
+                $covers = $scholarship->covers();
+                $amount = BillFees::scholarshipDiscount($scholarship, $fees, $given, $covers);
 
                 if ($amount > 0) {
-                    $lines[] = $this->line(null, $award->id, $this->text('Scholarship: :name', ['name' => $award->scholarship->name]), -$amount);
+                    $lines[] = $this->line(null, $award->id, $this->discountText($scholarship), -$amount, $covers);
+                    $given[] = ['covers' => $covers, 'amount' => $amount];
                     $discount += $amount;
                 }
             }
@@ -187,19 +196,22 @@ class GenerateBills
     }
 
     /**
-     * Discounts never exceed what is left of the bill.
+     * The discount line's text: the scholarship, and the fees it covers when not every fee.
      */
-    private function cap(int $discount, int $remaining): int
+    public function discountText(Scholarship $scholarship): string
     {
-        return min($discount, $remaining);
+        return $scholarship->covers() === null
+            ? $this->text('Scholarship: :name', ['name' => $scholarship->name])
+            : $this->text('Scholarship: :name (:fee)', ['name' => $scholarship->name, 'fee' => $scholarship->coverageLabel()]);
     }
 
     /**
-     * @return array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null}
+     * @param  list<int>|null  $covers  for a discount: the fee types it covers (null: every fee)
+     * @return array{fee_type_id: int|null, scholarship_award_id: int|null, description: string, amount: int, max_installments?: int, months?: int|null, covers?: list<int>|null}
      */
-    private function line(?int $feeTypeId, ?int $awardId, string $description, int $amount): array
+    private function line(?int $feeTypeId, ?int $awardId, string $description, int $amount, ?array $covers = null): array
     {
-        return ['fee_type_id' => $feeTypeId, 'scholarship_award_id' => $awardId, 'description' => $description, 'amount' => $amount];
+        return ['fee_type_id' => $feeTypeId, 'scholarship_award_id' => $awardId, 'description' => $description, 'amount' => $amount, 'covers' => $covers];
     }
 
     /**

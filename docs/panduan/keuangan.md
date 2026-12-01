@@ -36,8 +36,19 @@ memasukkannya, di **Biaya** klik **Tambahkan ke tagihan yang ada**, pilih biaya 
 ## 2. Beasiswa
 
 Menu **Beasiswa**: **Tambah beasiswa** (sumber dana, jenis: persentase, nominal tetap, atau bebas biaya
-penuh, dan kuota). Pilih beasiswa → **Berikan kepada mahasantri** per semester. Jika tagihan semester
-itu sudah ada, potongan langsung ditambahkan ke tagihan.
+penuh, dan kuota). **Berlaku untuk**: **Semua biaya**, atau **Biaya tertentu** lalu centang biayanya (mis.
+50% hanya untuk SPP). Persentase atau bebas biaya penuh dihitung dari biaya yang dicentang saja; nominal
+tetap dibagi ke biaya-biaya itu. Di tagihan, potongan tertulis "Beasiswa: … (SPP)" dan hanya mengurangi
+biaya yang ditanggung. Mengubah jenis, nilai, atau biaya beasiswa tidak mengubah tagihan yang sudah dibuat.
+
+Pilih beasiswa → **Berikan kepada mahasantri** per semester. Jika tagihan semester itu sudah ada, potongan
+langsung ditambahkan ke tagihan.
+
+**Membatalkan.** Di daftar penerima, **Batalkan** lalu tulis alasannya. Penerima tetap tercatat sebagai
+*Dibatalkan* (alasan, oleh siapa, kapan), potongannya dihapus dari tagihan sehingga tagihan bertambah
+(tagihan lunas menjadi dibayar sebagian; pembayarannya tetap), dan mahasantri serta wali diberi tahu.
+Tempatnya di kuota kembali kosong, dan beasiswa yang sama dapat diberikan lagi. Tidak bisa pada semester
+yang sudah ditutup.
 
 ## 3. Membuat tagihan (awal semester)
 

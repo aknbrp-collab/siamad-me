@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\Auditable;
+use App\Enums\ArticleCategory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,10 +18,11 @@ use Illuminate\Support\Carbon;
  * @property int $reviewer_id
  * @property string $decision approved | changes
  * @property string|null $note
+ * @property ArticleCategory|null $category The category this approving reviewer moved the article to (D61)
  * @property Carbon $created_at
  * @property-read User $reviewer
  */
-#[Fillable(['article_id', 'round', 'reviewer_id', 'decision', 'note'])]
+#[Fillable(['article_id', 'round', 'reviewer_id', 'decision', 'note', 'category'])]
 class ArticleReview extends Model
 {
     use Auditable;
@@ -30,7 +32,7 @@ class ArticleReview extends Model
      */
     protected function casts(): array
     {
-        return ['round' => 'integer'];
+        return ['round' => 'integer', 'category' => ArticleCategory::class];
     }
 
     public function approved(): bool

@@ -6,6 +6,7 @@ use App\Enums\PaymentStatus;
 use App\Models\Bill;
 use App\Models\BillLine;
 use App\Models\PaymentAllocation;
+use App\Models\Scholarship;
 use App\Models\Setting;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -67,8 +68,12 @@ final class BillFees
     private static function compute(Bill $bill, array $allocations): Collection
     {
         $fees = $bill->lines->filter(fn (BillLine $line) => $line->amount > 0)->sortBy('id')->values();
-        $discount = (int) -$bill->lines->filter(fn (BillLine $line) => $line->amount < 0)->sum('amount');
-        $shares = self::shares($fees->mapWithKeys(fn (BillLine $line) => [$line->id => $line->amount])->all(), $discount);
+        // Each discount over the fees it covers (after-deploy D65); a line without `covers` covers every fee.
+        $shares = self::spreadDiscounts(
+            $fees->mapWithKeys(fn (BillLine $line) => [$line->id => ['fee_type_id' => $line->fee_type_id, 'amount' => $line->amount]])->all(),
+            $bill->lines->filter(fn (BillLine $line) => $line->amount < 0)->sortBy('id')
+                ->map(fn (BillLine $line) => ['covers' => $line->covers, 'amount' => -$line->amount])->values()->all(),
+        )['shares'];
 
         return $fees->mapWithKeys(function (BillLine $line) use ($bill, $shares, $allocations) {
             $mine = $allocations[$line->id] ?? new EloquentCollection;
@@ -205,10 +210,86 @@ final class BillFees
     }
 
     /**
+     * Discounts over fees, in order (after-deploy D65): each one only over the fees it covers (null: every fee),
+     * in proportion to what is left of them after the earlier discounts, and never more than that. A discount
+     * whose fees are not on the bill at all falls back to every fee, so the fees always add up to the bill.
+     *
+     * @param  array<int|string, array{fee_type_id: int|null, amount: int}>  $fees
+     * @param  array<int, array{covers: list<int>|null, amount: int}>  $discounts  in the order they were given
+     * @return array{shares: array<int|string, int>, left: array<int|string, int>}
+     */
+    public static function spreadDiscounts(array $fees, array $discounts): array
+    {
+        $left = array_map(fn (array $fee) => max(0, $fee['amount']), $fees);
+        $shares = array_map(fn () => 0, $fees);
+
+        foreach ($discounts as $discount) {
+            $covered = self::covered($fees, $discount['covers']) ?: array_keys($fees);
+            $open = array_intersect_key($left, array_flip($covered));
+            $amount = min($discount['amount'], array_sum($open));
+
+            foreach (self::shares($open, $amount) as $key => $share) {
+                $shares[$key] += $share;
+                $left[$key] -= $share;
+            }
+        }
+
+        return ['shares' => $shares, 'left' => $left];
+    }
+
+    /**
+     * How much a new discount over these fee types can still take, after the discounts already given.
+     *
+     * @param  array<int|string, array{fee_type_id: int|null, amount: int}>  $fees
+     * @param  array<int, array{covers: list<int>|null, amount: int}>  $discounts  in the order they were given
+     * @param  list<int>|null  $covers
+     */
+    public static function room(array $fees, array $discounts, ?array $covers): int
+    {
+        $left = self::spreadDiscounts($fees, $discounts)['left'];
+
+        return (int) array_sum(array_intersect_key($left, array_flip(self::covered($fees, $covers))));
+    }
+
+    /**
+     * What a scholarship takes off these fees (after-deploy D65): its rule on the fees it covers, never more than
+     * is left of them after the discounts already given.
+     *
+     * @param  array<int|string, array{fee_type_id: int|null, amount: int}>  $fees
+     * @param  array<int, array{covers: list<int>|null, amount: int}>  $discounts
+     * @param  list<int>|null  $covers
+     */
+    public static function scholarshipDiscount(Scholarship $scholarship, array $fees, array $discounts, ?array $covers): int
+    {
+        return max(0, min($scholarship->discountFor(self::coveredGross($fees, $covers)), self::room($fees, $discounts, $covers)));
+    }
+
+    /**
+     * The gross amount of the fees a scholarship covers.
+     *
+     * @param  array<int|string, array{fee_type_id: int|null, amount: int}>  $fees
+     * @param  list<int>|null  $covers
+     */
+    public static function coveredGross(array $fees, ?array $covers): int
+    {
+        return (int) array_sum(array_map(fn ($key) => max(0, $fees[$key]['amount']), self::covered($fees, $covers)));
+    }
+
+    /**
+     * @param  array<int|string, array{fee_type_id: int|null, amount: int}>  $fees
+     * @param  list<int>|null  $covers
+     * @return list<int|string>
+     */
+    private static function covered(array $fees, ?array $covers): array
+    {
+        return array_keys(array_filter($fees, fn (array $fee) => $covers === null || in_array($fee['fee_type_id'], $covers, true)));
+    }
+
+    /**
      * A discount shared by amounts in proportion (largest remainder, so the shares add up exactly).
      *
-     * @param  array<int, int>  $amounts  key => amount
-     * @return array<int, int> key => share
+     * @param  array<int|string, int>  $amounts  key => amount
+     * @return array<int|string, int> key => share
      */
     public static function shares(array $amounts, int $discount): array
     {

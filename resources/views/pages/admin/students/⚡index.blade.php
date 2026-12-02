@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\People\ResetUnusedStudentLogins;
 use App\Enums\DocumentStatus;
 use App\Enums\StudentStatus;
 use App\Models\Student;
 use App\Models\StudyProgram;
 use App\Support\SpreadsheetDownload;
+use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -73,6 +75,35 @@ new #[Title('Mahasantri')] class extends Component {
         return StudyProgram::query()->orderBy('code')->get();
     }
 
+    /**
+     * Mahasantri shown (same filters as the list) whose login was never used: they can get a new sheet.
+     */
+    #[Computed]
+    public function unusedLogins(): int
+    {
+        return ResetUnusedStudentLogins::unused($this->query())->count();
+    }
+
+    /**
+     * New temporary passwords for the unused logins shown, downloaded as one credentials sheet.
+     */
+    public function resetUnusedLogins(ResetUnusedStudentLogins $reset): ?BinaryFileResponse
+    {
+        $accounts = $reset->handle($this->query());
+        Flux::modal('reset-unused-logins')->close();
+        unset($this->unusedLogins);
+
+        if ($accounts === []) {
+            Flux::toast(variant: 'warning', text: __('No unused logins to reset.'));
+
+            return null;
+        }
+
+        Flux::toast(variant: 'success', text: __('New temporary passwords for :count logins. The credentials sheet is downloading.', ['count' => count($accounts)]));
+
+        return SpreadsheetDownload::credentials('credentials-students-'.now()->format('Ymd-His').'.xlsx', $accounts);
+    }
+
     public function export(): BinaryFileResponse
     {
         $rows = $this->query()->lazy()->map(fn (Student $student) => [
@@ -97,6 +128,11 @@ new #[Title('Mahasantri')] class extends Component {
         <x-slot:actions>
             <flux:button icon="arrow-down-tray" wire:click="export">{{ __('Export') }}</flux:button>
             <flux:button icon="arrow-up-tray" :href="route('admin.imports', ['type' => 'students'])" wire:navigate>{{ __('Import') }}</flux:button>
+            @if ($this->unusedLogins > 0)
+                <flux:modal.trigger name="reset-unused-logins">
+                    <flux:button icon="key" data-test="unused-logins">{{ __('Unused logins (:count)', ['count' => $this->unusedLogins]) }}</flux:button>
+                </flux:modal.trigger>
+            @endif
             <flux:button variant="primary" icon="plus" :href="route('admin.students.create')" wire:navigate>{{ __('Add mahasantri') }}</flux:button>
         </x-slot:actions>
     </x-page-header>
@@ -116,6 +152,20 @@ new #[Title('Mahasantri')] class extends Component {
             @endforeach
         </flux:select>
     </div>
+
+    <flux:modal name="reset-unused-logins" class="w-full max-w-md">
+        <form wire:submit="resetUnusedLogins" class="space-y-6">
+            <flux:heading size="lg">{{ __('New sheet for unused logins') }}</flux:heading>
+            <flux:text>
+                {{ __(':count mahasantri shown here never used their login (they still have to set their own password). Each gets a new temporary password, and a credentials sheet downloads with all of them. Their old temporary password stops working. Mahasantri who already set their own password are not changed.', ['count' => $this->unusedLogins]) }}
+            </flux:text>
+            <flux:text class="text-sm">{{ __('Narrow the list first (status, study program, search) to reset only some. The sheet is not stored: keep it safe.') }}</flux:text>
+            <div class="flex justify-end gap-2">
+                <flux:modal.close><flux:button variant="ghost">{{ __('Cancel') }}</flux:button></flux:modal.close>
+                <flux:button type="submit" variant="primary" icon="arrow-down-tray" data-test="reset-unused-logins">{{ __('Reset and download') }}</flux:button>
+            </div>
+        </form>
+    </flux:modal>
 
     <div class="overflow-x-auto">
         <flux:table class="table-stack" :paginate="$this->students">

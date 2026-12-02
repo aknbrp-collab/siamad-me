@@ -1574,3 +1574,10 @@ After-deploy review Step 6 (2026-12-01) — API and docs:
   `fee_type_ids` through `ManageFees::saveScholarship()` (absent: kept; empty: every fee); the list returns
   `fee_type_ids`, `covers_label` and counts live awards. API.md lists the changes (the cancel needs a `reason`);
   OpenAPI exported. Guides: keuangan (fees a scholarship covers, cancelling), mahasantri and muhadhir (categories).
+
+Unused student logins (2026-12-02):
+- The import's credentials sheet is not stored and passwords are hashed, so a lost sheet cannot be shown again.
+  `ResetUnusedStudentLogins` gives a new temporary password (through `ResetUserPassword`: audited, app devices
+  signed out) to mahasantri whose login is active and still waits for the first password change
+  (`must_change_password`), and the Mahasantri page downloads one credentials sheet. It follows the list's
+  filters; logins already used are never touched.

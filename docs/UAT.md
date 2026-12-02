@@ -37,6 +37,7 @@ Mark each line ✅ / ❌ and write the problem next to ❌.
 - [ ] Student pickers (bimbingan group, semester placement, wali, scholarship, activity, LPPPK moderation) list every active mahasantri before anything is typed; class, "Belum punya kelas", Putra/Putri and search narrow the list; "Muat lagi" shows the next 50
 - [ ] Study program, classes, subjects, grade scale, academic year
 - [ ] Import the real mahasantri list from Excel (check the error rows, then import); hand out the credentials sheet
+- [ ] Mahasantri → Login belum dipakai (n): with a study program chosen, the count follows; Atur ulang dan unduh downloads a sheet for those only; a new password logs in (and must be changed); a mahasantri who already set their own password is not in the sheet and still logs in
 - [ ] Import the subject list from Excel (no credentials sheet); an existing code is refused
 - [ ] Letters: enter the institution's numbering format and the starting number of this year (Jenis surat), check the example; adjust the templates; write a Surat Tugas and an undangan, print one with and one without signature images; cancel one with a reason (the next letter does not reuse its number)
 - [ ] Record an incoming letter with a scan and a disposition; mark it done; export the agenda to Excel

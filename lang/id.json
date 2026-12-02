@@ -2451,5 +2451,12 @@
     "Cancelled": "Dibatalkan",
     ":reason (by :name, :date)": ":reason (oleh :name, :date)",
     "Cancel award": "Batalkan beasiswa",
-    "The award stays on record as cancelled. Its discount leaves the bill, so the bill grows; a paid bill becomes partly paid. The mahasantri and wali are told.": "Penerimaan beasiswa tetap tercatat sebagai dibatalkan. Potongannya dihapus dari tagihan sehingga tagihan bertambah; tagihan yang sudah lunas menjadi dibayar sebagian. Mahasantri dan wali diberi tahu."
+    "The award stays on record as cancelled. Its discount leaves the bill, so the bill grows; a paid bill becomes partly paid. The mahasantri and wali are told.": "Penerimaan beasiswa tetap tercatat sebagai dibatalkan. Potongannya dihapus dari tagihan sehingga tagihan bertambah; tagihan yang sudah lunas menjadi dibayar sebagian. Mahasantri dan wali diberi tahu.",
+    "No unused logins to reset.": "Tidak ada login yang belum dipakai.",
+    "New temporary passwords for :count logins. The credentials sheet is downloading.": "Kata sandi sementara baru untuk :count login. Lembar akun sedang diunduh.",
+    "Unused logins (:count)": "Login belum dipakai (:count)",
+    "New sheet for unused logins": "Lembar baru untuk login yang belum dipakai",
+    ":count mahasantri shown here never used their login (they still have to set their own password). Each gets a new temporary password, and a credentials sheet downloads with all of them. Their old temporary password stops working. Mahasantri who already set their own password are not changed.": ":count mahasantri yang tampil di sini belum pernah memakai loginnya (masih harus membuat kata sandi sendiri). Masing-masing mendapat kata sandi sementara baru, dan lembar akun berisi semuanya akan diunduh. Kata sandi sementara yang lama tidak berlaku lagi. Mahasantri yang sudah membuat kata sandi sendiri tidak diubah.",
+    "Narrow the list first (status, study program, search) to reset only some. The sheet is not stored: keep it safe.": "Saring daftar lebih dulu (status, program studi, pencarian) untuk mengatur ulang sebagian saja. Lembar ini tidak disimpan: simpan baik-baik.",
+    "Reset and download": "Atur ulang dan unduh"
 }

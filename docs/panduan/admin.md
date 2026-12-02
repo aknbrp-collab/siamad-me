@@ -34,7 +34,11 @@ Menu **Data orang**:
 - **Impor** — buat banyak akun mahasantri atau muhadhir, atau **mata kuliah**, sekaligus: **Unduh
   templat** → isi di Excel → unggah → **Periksa berkas** (baris bermasalah ditampilkan) → **Impor**.
   Untuk akun, lembar kredensial berisi ID login dan kata sandi sementara diunduh otomatis; lembar ini
-  tidak disimpan di mana pun: simpan dengan aman lalu bagikan. Mata kuliah diimpor dengan kode, nama,
+  tidak disimpan di mana pun: simpan dengan aman lalu bagikan. **Lupa mengunduh atau lembarnya hilang?**
+  Di **Mahasantri**, tombol **Login belum dipakai (n)** memberi kata sandi sementara baru kepada mahasantri
+  yang belum pernah login (masih harus membuat kata sandi sendiri) dan mengunduh satu lembar berisi
+  semuanya. Saring daftar lebih dulu (status, program studi, cari) bila hanya sebagian. Kata sandi
+  sementara lama tidak berlaku lagi; mahasantri yang sudah membuat kata sandi sendiri tidak diubah. Mata kuliah diimpor dengan kode, nama,
   kode program studi, SKS, dan kitab; kode yang sudah ada ditolak, tidak ditimpa.
 - **Data tahun sebelumnya** — saat Superadmin mengaktifkan **mode pemeliharaan** (pita kuning di atas
   halaman), semester yang ditutup dapat diubah, dan **Tambah tahun akademik** menawarkan pilihan

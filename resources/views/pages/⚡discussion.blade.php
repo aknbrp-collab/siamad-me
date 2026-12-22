@@ -7,7 +7,9 @@ use App\Models\DiscussionFile;
 use App\Models\DiscussionMember;
 use App\Models\DiscussionMessage;
 use App\Models\DiscussionNote;
+use App\Models\LegalQuestion;
 use App\Support\DiscussionAccess;
+use App\Support\TanyaHukumProgress;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
@@ -62,6 +64,17 @@ new #[Title('Discussion')] class extends Component {
     public function cannotPost(): ?string
     {
         return DiscussionAccess::whyNotPost(auth()->user(), $this->discussion);
+    }
+
+    /**
+     * The Tanya Hukum question this room is about, if any.
+     */
+    #[Computed]
+    public function question(): ?LegalQuestion
+    {
+        return $this->discussion->kind === DiscussionKind::TanyaHukum
+            ? LegalQuestion::query()->where('discussion_id', $this->discussion->id)->first()
+            : null;
     }
 
     /**
@@ -245,20 +258,18 @@ new #[Title('Discussion')] class extends Component {
 
 {{-- Computed once per render: Livewire does not keep a computed null, and this is used per message. --}}
 @php($cannotPost = $this->cannotPost)
+@php($question = $this->question)
 <section class="flex w-full max-w-4xl flex-col">
     <x-page-header :title="$discussion->name" :subtitle="collect([
         $discussion->kind->label(),
         $discussion->leadTeacher ? __('Led by :name', ['name' => $discussion->leadTeacher->displayName()]) : null,
-        $discussion->description,
+        $question ? null : $discussion->description,
     ])->filter()->join(' · ')">
         <x-slot:actions>
             @if ($discussion->closed_at)
                 <flux:badge color="zinc" icon="archive-box">{{ __('Closed') }}</flux:badge>
             @elseif ($discussion->locked_at)
                 <flux:badge color="amber" icon="lock-closed">{{ __('Locked') }}</flux:badge>
-            @endif
-            @if ($discussion->kind === DiscussionKind::TanyaHukum && ($question = \App\Models\LegalQuestion::query()->where('discussion_id', $discussion->id)->first()))
-                <flux:button size="sm" icon="scale" :href="route('tanya-hukum.show', $question)" wire:navigate>{{ __('Question and answer') }}</flux:button>
             @endif
             @if ($this->moderator && ! $discussion->closed_at)
                 <flux:button size="sm" :icon="$discussion->locked_at ? 'lock-open' : 'lock-closed'" wire:click="toggleLock" data-test="toggle-lock">
@@ -267,6 +278,23 @@ new #[Title('Discussion')] class extends Component {
             @endif
         </x-slot:actions>
     </x-page-header>
+
+    {{-- Tanya Hukum: the question, how far its final answer is, and the next step (after-deploy v2 D70). --}}
+    @if ($question)
+        @php($progress = TanyaHukumProgress::of($question, auth()->user()))
+        <flux:card class="mb-4 space-y-4" data-test="legal-question">
+            <div class="max-h-40 overflow-y-auto whitespace-pre-line">{{ $question->question }}</div>
+            <x-legal-progress :$progress />
+            <div class="flex flex-wrap gap-2">
+                @if ($action = $progress->action())
+                    <flux:button variant="primary" icon="pencil-square" :href="route('tanya-hukum.show', $question)" wire:navigate data-test="legal-action">{{ $action }}</flux:button>
+                @endif
+                @if (! $progress->can['draft'] && ! $progress->can['approve'])
+                    <flux:button icon="scale" :href="route('tanya-hukum.show', $question)" wire:navigate>{{ __('Question and answer') }}</flux:button>
+                @endif
+            </div>
+        </flux:card>
+    @endif
 
     <flux:radio.group wire:model.live="tab" variant="segmented" class="mb-4 w-full sm:w-auto">
         <flux:radio value="chat" icon="chat-bubble-left-right" :label="__('Chat')" />

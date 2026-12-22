@@ -2,16 +2,14 @@
 
 namespace App\Http\Controllers\Api\V1;
 
-use App\Actions\Articles\ManageArticles;
 use App\Actions\TanyaHukum\ManageLegalQuestions;
 use App\Http\Controllers\Controller;
-use App\Jobs\Cms\SendLegalAnswer;
 use App\Models\LegalAnswer;
 use App\Models\LegalAnswerApproval;
 use App\Models\LegalQuestion;
 use App\Models\User;
-use App\Support\Cms\CmsClient;
 use App\Support\DiscussionAccess;
+use App\Support\TanyaHukumProgress;
 use Dedoc\Scramble\Attributes\Group;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -21,9 +19,9 @@ use Illuminate\Validation\Rule;
 
 /**
  * Tanya Hukum (v5 D30): questions from the website, discussed in their LPPPK
- * room (`discussion_id`, see Discussions). Any muhadhir drafts the answer and
- * asks for approval; two other muhadhir approve and it goes back to the
- * website. A correction after sending is a new version.
+ * room (`discussion_id`, see Discussions). A muhadhir, Admin or the academic
+ * monitor writes the final answer and asks for approval; two other muhadhir
+ * approve and it goes back to the website. A correction after sending is a new version.
  */
 #[Group('Tanya Hukum', weight: 14)]
 class TanyaHukumController extends Controller
@@ -62,17 +60,17 @@ class TanyaHukumController extends Controller
      * A question.
      *
      * The question, the version being prepared (draft, awaiting approval or approved) with its approvals,
-     * the versions sent, and what I can do now.
+     * the versions sent, its `stage` with what it `waits_for`, and what I can do now.
      */
-    public function show(Request $request, LegalQuestion $question, ManageLegalQuestions $manage): JsonResponse
+    public function show(Request $request, LegalQuestion $question): JsonResponse
     {
         abort_unless(DiscussionAccess::canUseLpppk($request->user()), 403);
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
-     * Save the draft (muhadhir).
+     * Save the draft (muhadhir, Admin, monitor).
      *
      * The answer in Markdown and optional references. Whoever saves last is the drafter and cannot approve it.
      */
@@ -83,11 +81,11 @@ class TanyaHukumController extends Controller
 
         $manage->saveDraft($question, $request->user(), (string) $request->input('answer'), $request->input('references'));
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
-     * Ask for approval (muhadhir).
+     * Ask for approval (muhadhir, Admin, monitor).
      *
      * The other muhadhir are notified.
      */
@@ -96,7 +94,7 @@ class TanyaHukumController extends Controller
         $this->authorizeLpppk($request);
         $manage->submit($this->open($question, $manage), $request->user());
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
@@ -109,11 +107,11 @@ class TanyaHukumController extends Controller
         $this->authorizeLpppk($request);
         $manage->approve($this->open($question, $manage), $request->user());
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
-     * Back to draft (muhadhir).
+     * Back to draft (muhadhir, Admin, monitor).
      *
      * Drops the approvals given so far.
      */
@@ -122,11 +120,11 @@ class TanyaHukumController extends Controller
         $this->authorizeLpppk($request);
         $manage->reopen($this->open($question, $manage), $request->user());
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
-     * Correct the sent answer (muhadhir).
+     * Correct the sent answer (muhadhir, Admin, monitor).
      *
      * Starts a new version from the sent one; it needs two new approvals.
      */
@@ -135,22 +133,20 @@ class TanyaHukumController extends Controller
         $this->authorizeLpppk($request);
         $manage->startCorrection($question, $request->user());
 
-        return response()->json(['data' => $this->detail($request->user(), $question, $manage)]);
+        return response()->json(['data' => $this->detail($request->user(), $question)]);
     }
 
     /**
-     * Send again (muhadhir).
+     * Send again (muhadhir, Admin, monitor).
      *
      * For an approved answer the website did not accept yet.
      */
     public function resend(Request $request, LegalQuestion $question, ManageLegalQuestions $manage): Response
     {
         $this->authorizeLpppk($request);
-        $open = $manage->open($question);
-        abort_unless(ManageArticles::isMuhadhir($request->user()) && $open?->status === 'approved' && CmsClient::enabled(), 403);
+        abort_unless(TanyaHukumProgress::of($question, $request->user())->can['resend'], 403);
 
-        $open->update(['error' => null]);
-        SendLegalAnswer::dispatch($open->id);
+        $manage->resend($this->open($question, $manage), $request->user());
 
         return response()->noContent();
     }
@@ -191,15 +187,19 @@ class TanyaHukumController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function detail(User $user, LegalQuestion $question, ManageLegalQuestions $manage): array
+    private function detail(User $user, LegalQuestion $question): array
     {
-        $open = $manage->open($question)?->load(['drafter', 'approvals.approver']);
+        $progress = TanyaHukumProgress::of($question, $user);
+        $open = $progress->open;
         $sent = $question->answers()->with('drafter')->whereIn('status', ['sent', 'superseded'])->orderByDesc('version')->get();
-        $muhadhir = ManageArticles::isMuhadhir($user);
-        $approved = $open !== null && $open->approvals->contains('approver_id', $user->id);
 
         return [
             ...$this->question($question),
+            /** discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent */
+            'stage' => $progress->stage,
+            /** What it waits for, in words; when `problem` is true the answer could not be sent. */
+            'waits_for' => $progress->waitsFor,
+            'problem' => $progress->problem,
             'open_answer' => $open === null ? null : [
                 ...$this->answer($open),
                 'approvals' => $open->approvals->map(fn (LegalAnswerApproval $approval) => [
@@ -209,13 +209,7 @@ class TanyaHukumController extends Controller
                 'approvals_needed' => ManageLegalQuestions::APPROVALS_NEEDED,
             ],
             'sent_answers' => $sent->map(fn (LegalAnswer $answer) => $this->answer($answer))->values()->all(),
-            'can' => [
-                'draft' => $muhadhir && ($open === null ? $sent->isEmpty() : $open->status === 'draft'),
-                'submit' => $muhadhir && $open?->status === 'draft',
-                'approve' => $muhadhir && $open?->status === 'awaiting' && $open->drafted_by !== $user->id && ! $approved,
-                'reopen' => $muhadhir && $open?->status === 'awaiting',
-                'correct' => $muhadhir && $open === null && $sent->isNotEmpty(),
-            ],
+            'can' => $progress->can,
         ];
     }
 

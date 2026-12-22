@@ -2,12 +2,17 @@
 
 namespace App\Jobs\Cms;
 
+use App\Models\DiscussionMessage;
 use App\Models\LegalAnswer;
+use App\Models\User;
 use App\Support\Cms\CmsClient;
+use App\Support\DiscussionAccess;
+use App\Support\Notify;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
 
@@ -73,11 +78,35 @@ class SendLegalAnswer implements ShouldQueue
                 'error' => null,
             ]);
         });
+
+        $this->tellTheRoom($answer);
+    }
+
+    /**
+     * Tell the writer, the approvers and everyone who wrote in the discussion (after-deploy v2 D70).
+     */
+    private function tellTheRoom(LegalAnswer $answer): void
+    {
+        $question = $answer->question;
+        $ids = DiscussionMessage::query()->where('discussion_id', $question->discussion_id)->distinct()->pluck('user_id')
+            ->merge($answer->approvals()->pluck('approver_id'))
+            ->push($answer->drafted_by)
+            ->unique();
+
+        Notify::send(
+            User::query()->whereKey($ids)->get()->filter(fn (User $user) => DiscussionAccess::canUseLpppk($user)),
+            'tanya-hukum',
+            __('A Tanya Hukum answer was sent to the website'),
+            Str::limit($question->question, 120),
+            route('tanya-hukum.show', $question),
+            'scale',
+        );
     }
 
     public function failed(?Throwable $exception): void
     {
-        LegalAnswer::query()->whereKey($this->answerId)->update([
+        // Another attempt (sent again by hand) may have succeeded meanwhile.
+        LegalAnswer::query()->whereKey($this->answerId)->where('status', 'approved')->update([
             'error' => __('The website could not be reached after several attempts: :reason', ['reason' => $exception?->getMessage() ?? '—']),
         ]);
     }

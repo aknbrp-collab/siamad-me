@@ -17,7 +17,8 @@ class AcademicYearFactory extends Factory
      */
     public function definition(): array
     {
-        $start = fake()->unique()->numberBetween(2000, 2099);
+        // After every year the tests name themselves (2024/2025 …): names are unique, and a random clash failed a run now and then.
+        $start = fake()->unique()->numberBetween(2035, 2099);
 
         return [
             'name' => $start.'/'.($start + 1),

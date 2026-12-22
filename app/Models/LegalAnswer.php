@@ -11,7 +11,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * One version of the answer to a Tanya Hukum question (v5 D30). Sent once two
- * muhadhir other than the drafter approve it; a correction is a new version.
+ * muhadhir other than the writer approve it; a correction is a new version.
  *
  * @property int $id
  * @property int $legal_question_id
@@ -65,7 +65,7 @@ class LegalAnswer extends Model
         return match ($this->status) {
             'draft' => __('Draft'),
             'awaiting' => __('Waiting for approval'),
-            'approved' => __('Approved, being sent'),
+            'approved' => __('Approved, not sent yet'),
             'sent' => $this->correction_pending ? __('Sent; correction waits for the moderator') : ($this->cms_status === 'published' ? __('Sent and published') : __('Sent')),
             default => __('Replaced by a correction'),
         };

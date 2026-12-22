@@ -150,7 +150,7 @@ the web.
 | Moderasi ruang | `POST`/`DELETE …/members/{member}/mute` (`until` or null), `PUT …/lock` (`locked`) |
 | Artikel saya | `GET /articles/mine`, `POST /articles` (`title`, `category`: `kajian-hadits`, `kajian-umum` or `mozaik`, needed to submit or publish; `summary`, `body` in Markdown, `keywords` comma separated), `GET /articles/{id}` (`body_html`, reviews, `website` status, `can` = the actions allowed now), `PUT`, `DELETE` (a never-sent draft), `POST …/image` (multipart `image`, `image_caption`) / `DELETE …/image` (the picture, v7; `GET` gives a signed `image_url`), `POST …/submit` (mahasantri), `POST …/publish` (muhadhir), `POST …/withdraw`, `POST …/website/resend`, `POST …/website/check` |
 | Tinjau artikel | `GET /articles/review` (muhadhir), `POST /articles/{id}/review` (`approve`, `note`, and when approving an optional `category` to move the article) |
-| Tanya Hukum | `GET /tanya-hukum?show=open|approval|answered|all`, `GET /tanya-hukum/{id}` (open answer with approvals, sent versions, `can`), `PUT …/draft` (`answer`, `references`), `POST …/submit`, `POST …/approve`, `POST …/reopen`, `POST …/correction`, `POST …/resend`; the question's room is `discussion_id` |
+| Tanya Hukum | `GET /tanya-hukum?show=open|approval|answered|all`, `GET /tanya-hukum/{id}` (`stage`, `waits_for`, `problem`, open answer with approvals, sent versions, `can`), `PUT …/draft` (`answer`, `references`), `POST …/submit`, `POST …/approve`, `POST …/reopen`, `POST …/correction`, `POST …/resend`; the question's room is `discussion_id` |
 
 ### Admin akademik and pemantau (Step 9)
 
@@ -230,6 +230,13 @@ Added step by step (v6 plan):
 Not in the API (D41): maintenance mode, backups and the CMS page (web only).
 
 ## Changes
+
+**2026-12-22: final answers of Tanya Hukum** (after-deploy v2 D68–D71). Nothing breaks:
+- Admin, Superadmin and the academic monitor may now draft, submit, reopen, correct and resend; approving stays
+  with muhadhir other than the writer. Keep using `can` to decide which buttons to show.
+- `GET /tanya-hukum/{id}` and the actions that return it have `stage` (`discussion`, `answer`, `approval`,
+  `sending`, `sent`), `waits_for` (a sentence to show), `problem` (true when an approved answer could not be sent)
+  and `can.resend`.
 
 **2026-12-01: article categories, scholarships for chosen fees, cancelling awards** (after-deploy D61–D67):
 - Articles have a `category` (`kajian-hadits`, `kajian-umum`, `mozaik`, or null for articles from before), with

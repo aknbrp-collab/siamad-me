@@ -3,6 +3,7 @@
 namespace App\Actions\TanyaHukum;
 
 use App\Enums\DiscussionKind;
+use App\Enums\Role;
 use App\Enums\TeacherStatus;
 use App\Jobs\Cms\SendLegalAnswer;
 use App\Models\Discussion;
@@ -10,7 +11,9 @@ use App\Models\LegalAnswer;
 use App\Models\LegalAnswerApproval;
 use App\Models\LegalQuestion;
 use App\Models\User;
+use App\Support\Cms\CmsClient;
 use App\Support\Notify;
+use App\Support\TanyaHukumProgress;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -21,10 +24,11 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Tanya Hukum (v5 D30). The CMS forwards a question (spec §4.1); it gets an
- * LPPPK discussion that every mahasantri and muhadhir can join. Any muhadhir
- * drafts the answer and asks for approval; when two other muhadhir approve
- * it, it is sent to the CMS (§3.4). A correction is a new version that needs
- * two new approvals.
+ * LPPPK discussion that every mahasantri and muhadhir can join. Any muhadhir,
+ * Admin or the academic monitor writes the final answer and asks for approval
+ * (after-deploy v2 D68); when two muhadhir other than the writer approve it,
+ * it is sent to the CMS (§3.4). A correction is a new version that needs two
+ * new approvals.
  */
 class ManageLegalQuestions
 {
@@ -97,7 +101,7 @@ class ManageLegalQuestions
         }
 
         Notify::send(
-            $this->muhadhir(),
+            $this->muhadhir()->merge($this->overseers()),
             'tanya-hukum',
             __('New Tanya Hukum questions'),
             Str::limit($question->question, 120),
@@ -112,11 +116,11 @@ class ManageLegalQuestions
     }
 
     /**
-     * Write or change the draft of the next answer version (any muhadhir).
+     * Write or change the draft of the next answer version (whoever may write, D68).
      */
     public function saveDraft(LegalQuestion $question, User $by, string $answer, ?string $references): LegalAnswer
     {
-        $this->ensureMuhadhir($by);
+        $this->ensureWriter($by);
 
         $data = Validator::make(['answer' => trim($answer), 'references' => trim((string) $references)], [
             'answer' => ['required', 'string', 'min:20', 'max:100000'],
@@ -150,7 +154,7 @@ class ManageLegalQuestions
 
     public function submit(LegalAnswer $answer, User $by): void
     {
-        $this->ensureMuhadhir($by);
+        $this->ensureWriter($by);
 
         if ($answer->status !== 'draft') {
             $this->fail('answer', __('Only a draft can be sent for approval.'));
@@ -176,7 +180,7 @@ class ManageLegalQuestions
      */
     public function reopen(LegalAnswer $answer, User $by): void
     {
-        $this->ensureMuhadhir($by);
+        $this->ensureWriter($by);
 
         if ($answer->status !== 'awaiting') {
             $this->fail('answer', __('Only an answer waiting for approval can go back to draft.'));
@@ -193,7 +197,9 @@ class ManageLegalQuestions
      */
     public function approve(LegalAnswer $answer, User $by): void
     {
-        $this->ensureMuhadhir($by);
+        if (! TanyaHukumProgress::mayApprove($by)) {
+            $this->fail('answer', __('Only muhadhir approve Tanya Hukum answers.'));
+        }
 
         if ($by->id === $answer->drafted_by) {
             $this->fail('answer', __('The drafter cannot approve their own answer.'));
@@ -227,11 +233,30 @@ class ManageLegalQuestions
     }
 
     /**
+     * Send an approved answer the website has not accepted yet once more (D71).
+     */
+    public function resend(LegalAnswer $answer, User $by): void
+    {
+        $this->ensureWriter($by);
+
+        if ($answer->status !== 'approved') {
+            $this->fail('answer', __('Only an approved answer that was not sent yet can be sent again.'));
+        }
+
+        if (! CmsClient::enabled()) {
+            $this->fail('answer', __('The connection to the website is not set up.'));
+        }
+
+        $answer->update(['error' => null]);
+        SendLegalAnswer::dispatch($answer->id);
+    }
+
+    /**
      * Start a correction of the answer that was sent: a new draft from its text.
      */
     public function startCorrection(LegalQuestion $question, User $by): LegalAnswer
     {
-        $this->ensureMuhadhir($by);
+        $this->ensureWriter($by);
 
         if ($this->open($question) !== null) {
             $this->fail('answer', __('A new version is already being prepared.'));
@@ -268,12 +293,22 @@ class ManageLegalQuestions
         return User::query()->where('is_active', true)->whereHas('teacher', fn ($query) => $query->where('status', TeacherStatus::Active))->get();
     }
 
-    private function ensureMuhadhir(User $user): void
+    /**
+     * Admin, Superadmin and the academic monitor.
+     *
+     * @return Collection<int, User>
+     */
+    private function overseers(): Collection
     {
-        $user->loadMissing('teacher');
+        return User::query()->where('is_active', true)
+            ->whereHas('roles', fn ($query) => $query->whereIn('role', [Role::Admin, Role::Superadmin, Role::AcademicMonitor]))
+            ->get();
+    }
 
-        if ($user->teacher === null || $user->teacher->status !== TeacherStatus::Active) {
-            $this->fail('answer', __('Only muhadhir write and approve Tanya Hukum answers.'));
+    private function ensureWriter(User $user): void
+    {
+        if (! TanyaHukumProgress::mayWrite($user)) {
+            $this->fail('answer', __('Only muhadhir, Admin and the academic monitor write Tanya Hukum answers.'));
         }
     }
 

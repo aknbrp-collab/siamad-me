@@ -132,13 +132,13 @@ test('Tanya Hukum: a muhadhir drafts, asks for approval, two others approve and 
     ]);
 
     asMember($this->faqih->user)->getJson('/api/v1/tanya-hukum')->assertOk()->assertJsonPath('data.0.question', 'Bagaimana hukum jual beli pre-order?');
-    asMember($this->faqih->user)->getJson("/api/v1/tanya-hukum/{$question->id}")->assertJsonPath('data.can.draft', false);
+    asMember($this->faqih->user)->getJson("/api/v1/tanya-hukum/{$question->id}")->assertJsonPath('data.can.draft', false)->assertJsonPath('data.stage', 'discussion');
     asMember($this->faqih->user)->putJson("/api/v1/tanya-hukum/{$question->id}/draft", ['answer' => str_repeat('Jawaban. ', 5)])->assertUnprocessable();
 
     $answer = 'Jual beli pre-order termasuk akad salam yang dibolehkan dengan syarat-syaratnya.';
     asMember($this->ahmad->user)->putJson("/api/v1/tanya-hukum/{$question->id}/draft", ['answer' => $answer, 'references' => 'Fathul Qarib'])
         ->assertOk()->assertJsonPath('data.open_answer.status', 'draft');
-    asMember($this->ahmad->user)->postJson("/api/v1/tanya-hukum/{$question->id}/submit")->assertOk()->assertJsonPath('data.open_answer.status', 'awaiting');
+    asMember($this->ahmad->user)->postJson("/api/v1/tanya-hukum/{$question->id}/submit")->assertOk()->assertJsonPath('data.open_answer.status', 'awaiting')->assertJsonPath('data.stage', 'approval');
     asMember($this->ahmad->user)->postJson("/api/v1/tanya-hukum/{$question->id}/approve")->assertUnprocessable();
 
     asMember($this->hasan->user)->postJson("/api/v1/tanya-hukum/{$question->id}/approve")->assertOk()->assertJsonPath('data.open_answer.approvals.0.approver', $this->hasan->user->name);

@@ -55,12 +55,18 @@ alasannya.
 
 Di **LPPPK → Tanya Hukum** masuk pertanyaan dari website yang diteruskan moderatornya (kategori, kota
 penanya, catatan moderator; nama penanya hanya bila tidak anonim). Setiap pertanyaan punya ruang
-**Diskusi** sendiri yang dapat diikuti semua mahasantri dan muhadhir.
-- **Tulis jawaban** (Markdown, dengan pratinjau) dan **rujukan kitab**, **Simpan draf**, lalu
-  **Ajukan persetujuan**. Muhadhir mana pun boleh melanjutkan draf; yang terakhir menyimpan dianggap
-  penulisnya.
+**Diskusi** sendiri yang dapat diikuti semua mahasantri dan muhadhir. Di atas obrolan tampil pertanyaannya
+dan empat tahap: **Diskusi → Jawaban akhir → Persetujuan → Terkirim ke website**, beserta apa yang sedang
+ditunggu dan tombol untuk langkah Anda berikutnya.
+- **Tulis jawaban akhir** (Markdown, dengan pratinjau) dan **rujukan kitab**, **Simpan draf**, lalu
+  **Ajukan persetujuan**. Muhadhir mana pun, Admin, dan Pemantau akademik boleh menulis atau melanjutkan
+  draf; yang terakhir menyimpan dianggap penulisnya.
+- **Baca dan setujui**: hanya muhadhir, dan bukan penulisnya.
 - Jawaban dikirim ke website setelah **dua muhadhir lain menyetujuinya**. **Kembali ke draf** untuk
-  mengubahnya (persetujuan yang sudah ada batal).
+  mengubahnya (persetujuan yang sudah ada batal). Penulis, penyetuju, dan semua yang ikut berdiskusi
+  diberi tahu saat jawaban terkirim.
+- Bila jawaban belum terkirim, halaman menyebutkan sebabnya; tekan **Kirim ulang**. SIAKAD juga mencobanya
+  lagi setiap hari.
 - **Koreksi jawaban** setelah terkirim membuat versi baru yang perlu dua persetujuan lagi; bila jawaban
   sudah tayang, moderator website yang memutuskan koreksinya.
 

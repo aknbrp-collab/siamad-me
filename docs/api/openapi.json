@@ -13675,7 +13675,7 @@
                                                         "enum": [
                                                             "Draf",
                                                             "Menunggu persetujuan",
-                                                            "Disetujui, sedang dikirim",
+                                                            "Disetujui, belum terkirim",
                                                             "Terkirim; koreksi menunggu moderator",
                                                             "Terkirim dan tayang",
                                                             "Terkirim",
@@ -13762,7 +13762,7 @@
         "/tanya-hukum/{question}": {
             "get": {
                 "operationId": "v1.tanya-hukum.show",
-                "description": "The question, the version being prepared (draft, awaiting approval or approved) with its approvals,\nthe versions sent, and what I can do now.",
+                "description": "The question, the version being prepared (draft, awaiting approval or approved) with its approvals,\nthe versions sent, its `stage` with what it `waits_for`, and what I can do now.",
                 "summary": "A question",
                 "tags": [
                     "Tanya Hukum"
@@ -13857,6 +13857,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -13878,7 +13889,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -13928,10 +13939,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -13966,31 +13974,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -14004,6 +13989,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -14052,7 +14040,7 @@
             "put": {
                 "operationId": "v1.tanya-hukum.draft",
                 "description": "The answer in Markdown and optional references. Whoever saves last is the drafter and cannot approve it.",
-                "summary": "Save the draft (muhadhir)",
+                "summary": "Save the draft (muhadhir, Admin, monitor)",
                 "tags": [
                     "Tanya Hukum"
                 ],
@@ -14171,6 +14159,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -14192,7 +14191,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -14242,10 +14241,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -14280,31 +14276,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -14318,6 +14291,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -14347,7 +14323,7 @@
             "post": {
                 "operationId": "v1.tanya-hukum.submit",
                 "description": "The other muhadhir are notified.",
-                "summary": "Ask for approval (muhadhir)",
+                "summary": "Ask for approval (muhadhir, Admin, monitor)",
                 "tags": [
                     "Tanya Hukum"
                 ],
@@ -14441,6 +14417,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -14462,7 +14449,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -14512,10 +14499,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -14550,31 +14534,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -14588,6 +14549,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -14708,6 +14672,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -14729,7 +14704,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -14779,10 +14754,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -14817,31 +14789,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -14855,6 +14804,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -14881,7 +14833,7 @@
             "post": {
                 "operationId": "v1.tanya-hukum.reopen",
                 "description": "Drops the approvals given so far.",
-                "summary": "Back to draft (muhadhir)",
+                "summary": "Back to draft (muhadhir, Admin, monitor)",
                 "tags": [
                     "Tanya Hukum"
                 ],
@@ -14975,6 +14927,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -14996,7 +14959,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -15046,10 +15009,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -15084,31 +15044,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -15122,6 +15059,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -15148,7 +15088,7 @@
             "post": {
                 "operationId": "v1.tanya-hukum.correction",
                 "description": "Starts a new version from the sent one; it needs two new approvals.",
-                "summary": "Correct the sent answer (muhadhir)",
+                "summary": "Correct the sent answer (muhadhir, Admin, monitor)",
                 "tags": [
                     "Tanya Hukum"
                 ],
@@ -15242,6 +15182,17 @@
                                                 "created_at": {
                                                     "type": "string"
                                                 },
+                                                "stage": {
+                                                    "type": "string",
+                                                    "description": "discussion | answer (a draft) | approval | sending (approved, not on the website yet) | sent"
+                                                },
+                                                "waits_for": {
+                                                    "type": "string",
+                                                    "description": "What it waits for, in words; when `problem` is true the answer could not be sent."
+                                                },
+                                                "problem": {
+                                                    "type": "boolean"
+                                                },
                                                 "open_answer": {
                                                     "type": [
                                                         "object",
@@ -15263,7 +15214,7 @@
                                                             "enum": [
                                                                 "Draf",
                                                                 "Menunggu persetujuan",
-                                                                "Disetujui, sedang dikirim",
+                                                                "Disetujui, belum terkirim",
                                                                 "Terkirim; koreksi menunggu moderator",
                                                                 "Terkirim dan tayang",
                                                                 "Terkirim",
@@ -15313,10 +15264,7 @@
                                                             ]
                                                         },
                                                         "approvals": {
-                                                            "type": [
-                                                                "array",
-                                                                "null"
-                                                            ],
+                                                            "type": "array",
                                                             "items": {
                                                                 "type": "string"
                                                             }
@@ -15351,31 +15299,8 @@
                                                     }
                                                 },
                                                 "can": {
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "draft": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "submit": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "approve": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "reopen": {
-                                                            "type": "boolean"
-                                                        },
-                                                        "correct": {
-                                                            "type": "boolean"
-                                                        }
-                                                    },
-                                                    "required": [
-                                                        "draft",
-                                                        "submit",
-                                                        "approve",
-                                                        "reopen",
-                                                        "correct"
-                                                    ]
+                                                    "type": "array",
+                                                    "items": {}
                                                 }
                                             },
                                             "required": [
@@ -15389,6 +15314,9 @@
                                                 "moderator_note",
                                                 "discussion_id",
                                                 "created_at",
+                                                "stage",
+                                                "waits_for",
+                                                "problem",
                                                 "open_answer",
                                                 "sent_answers",
                                                 "can"
@@ -15415,7 +15343,7 @@
             "post": {
                 "operationId": "v1.tanya-hukum.resend",
                 "description": "For an approved answer the website did not accept yet.",
-                "summary": "Send again (muhadhir)",
+                "summary": "Send again (muhadhir, Admin, monitor)",
                 "tags": [
                     "Tanya Hukum"
                 ],

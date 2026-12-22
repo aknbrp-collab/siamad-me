@@ -44,7 +44,7 @@ new #[Title('Tanya Hukum')] class extends Component {
 }; ?>
 
 <section class="w-full max-w-4xl">
-    <x-page-header :title="__('Tanya Hukum')" :subtitle="__('Questions from the website, forwarded by its moderators. Discuss each one; a muhadhir writes the answer, and it goes back to the website once two other muhadhir approve it.')">
+    <x-page-header :title="__('Tanya Hukum')" :subtitle="__('Questions from the website, forwarded by its moderators. Discuss each one; then a muhadhir, Admin or the academic monitor writes the final answer, and it goes back to the website once two other muhadhir approve it.')">
         <x-slot:actions>
             <flux:button icon="arrow-left" :href="route('lpppk')" wire:navigate>{{ __('LPPPK') }}</flux:button>
         </x-slot:actions>

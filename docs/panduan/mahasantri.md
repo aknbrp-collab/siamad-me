@@ -81,7 +81,9 @@ artikel dari website. Di halaman artikel, kotak **Di website** menunjukkan statu
 ## Tanya Hukum
 
 Di **LPPPK → Tanya Hukum** Anda dapat membaca pertanyaan dari website dan ikut berdiskusi di ruang
-**Diskusi** setiap pertanyaan. Jawabannya ditulis dan disetujui para muhadhir.
+**Diskusi** setiap pertanyaan. Di atas obrolan tampak tahapnya: **Diskusi → Jawaban akhir → Persetujuan →
+Terkirim ke website**. Jawaban akhir ditulis muhadhir, Admin, atau Pemantau akademik dan disetujui dua
+muhadhir; bila Anda ikut berdiskusi, Anda diberi tahu saat jawabannya terkirim.
 
 ## Evaluasi muhadhir
 

@@ -1,15 +1,14 @@
 <?php
 
-use App\Actions\Articles\ManageArticles;
 use App\Actions\TanyaHukum\ManageLegalQuestions;
-use App\Jobs\Cms\SendLegalAnswer;
 use App\Models\Article;
 use App\Models\LegalAnswer;
 use App\Models\LegalQuestion;
-use App\Support\Cms\CmsClient;
 use App\Support\DiscussionAccess;
+use App\Support\TanyaHukumProgress;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -29,16 +28,13 @@ new #[Title('Tanya Hukum')] class extends Component {
         $this->fillFromOpen($manage);
     }
 
+    /**
+     * The stage, what it waits for and what I can do now.
+     */
     #[Computed]
-    public function muhadhir(): bool
+    public function progress(): TanyaHukumProgress
     {
-        return ManageArticles::isMuhadhir(auth()->user());
-    }
-
-    #[Computed]
-    public function open(): ?LegalAnswer
-    {
-        return app(ManageLegalQuestions::class)->open($this->question)?->load(['drafter', 'approvals.approver']);
+        return TanyaHukumProgress::of($this->question, auth()->user());
     }
 
     /**
@@ -62,46 +58,58 @@ new #[Title('Tanya Hukum')] class extends Component {
     {
         $this->resetErrorBag();
         $manage->saveDraft($this->question, auth()->user(), $this->answer, $this->references);
-        unset($this->open);
+        unset($this->progress);
         Flux::toast(variant: 'success', text: __('Draft saved.'));
     }
 
     public function submit(ManageLegalQuestions $manage): void
     {
         $this->saveDraft($manage);
-        $manage->submit($this->open, auth()->user());
-        unset($this->open);
-        Flux::toast(variant: 'success', text: __('Sent for approval: two other muhadhir approve it before it goes to the website.'));
+        $manage->submit($this->openAnswer(), auth()->user());
+        unset($this->progress);
+        Flux::toast(variant: 'success', text: __('Sent for approval: two muhadhir other than you approve it before it goes to the website.'));
     }
 
     public function approve(ManageLegalQuestions $manage): void
     {
-        $manage->approve($this->open, auth()->user());
-        unset($this->open, $this->sent);
+        $this->resetErrorBag();
+        $manage->approve($this->openAnswer(), auth()->user());
+        unset($this->progress, $this->sent);
         Flux::toast(variant: 'success', text: __('Approved.'));
     }
 
     public function reopen(ManageLegalQuestions $manage): void
     {
-        $manage->reopen($this->open, auth()->user());
-        unset($this->open);
+        $this->resetErrorBag();
+        $manage->reopen($this->openAnswer(), auth()->user());
+        unset($this->progress);
         $this->fillFromOpen($manage);
     }
 
     public function startCorrection(ManageLegalQuestions $manage): void
     {
+        $this->resetErrorBag();
         $manage->startCorrection($this->question, auth()->user());
-        unset($this->open);
+        unset($this->progress);
         $this->fillFromOpen($manage);
     }
 
-    public function resend(): void
+    public function resend(ManageLegalQuestions $manage): void
     {
-        abort_unless($this->muhadhir && $this->open?->status === 'approved' && CmsClient::enabled(), 403);
-        $this->open->update(['error' => null]);
-        SendLegalAnswer::dispatch($this->open->id);
-        unset($this->open);
+        $this->resetErrorBag();
+        $manage->resend($this->openAnswer(), auth()->user());
+        unset($this->progress);
         Flux::toast(variant: 'success', text: __('Queued. The website status updates in a minute or two.'));
+    }
+
+    /**
+     * The version being prepared now; someone else may have finished it since the page was opened.
+     */
+    private function openAnswer(): LegalAnswer
+    {
+        unset($this->progress, $this->sent);
+
+        return $this->progress->open ?? throw ValidationException::withMessages(['answer' => __('There is no answer being prepared.')]);
     }
 
     private function fillFromOpen(ManageLegalQuestions $manage): void
@@ -112,7 +120,9 @@ new #[Title('Tanya Hukum')] class extends Component {
     }
 }; ?>
 
-<section class="w-full max-w-3xl">
+@php($progress = $this->progress)
+{{-- While an approved answer is on its way, watch for the result. --}}
+<section class="w-full max-w-3xl" @if ($progress->stage === 'sending' && ! $progress->problem) wire:poll.10s.visible @endif>
     <x-page-header :title="__('Tanya Hukum :code', ['code' => $question->tracking_code ?? $question->publicId()])"
         :subtitle="$question->categoryLabel().' · '.$question->askerLabel().' · '.($question->submitted_at ?? $question->created_at)->translatedFormat('j F Y H:i')">
         <x-slot:actions>
@@ -123,18 +133,20 @@ new #[Title('Tanya Hukum')] class extends Component {
         </x-slot:actions>
     </x-page-header>
 
-    <flux:card class="mb-6 space-y-3">
+    <flux:card class="mb-6 space-y-4">
         <div class="whitespace-pre-line">{{ $question->question }}</div>
         @if ($question->moderator_note)
             <flux:callout icon="information-circle" :heading="__('Note from the website moderator')" :text="$question->moderator_note" />
         @endif
+        <flux:separator variant="subtle" />
+        <x-legal-progress :$progress />
     </flux:card>
 
     @error('answer')
         <flux:callout variant="danger" icon="exclamation-triangle" class="mb-4" :text="$message" />
     @enderror
 
-    @php($open = $this->open)
+    @php($open = $progress->open)
     @if ($open && $open->status !== 'draft')
         <flux:card class="mb-6 space-y-3" data-test="open-answer">
             <div class="flex flex-wrap items-center gap-2">
@@ -150,27 +162,24 @@ new #[Title('Tanya Hukum')] class extends Component {
                 {{ __('Approved by: :names', ['names' => $open->approvals->map(fn ($approval) => $approval->approver->name)->join(', ') ?: '—']) }}
                 ({{ $open->approvals->count() }}/{{ ManageLegalQuestions::APPROVALS_NEEDED }})
             </flux:text>
-            @if ($open->error)
-                <flux:callout variant="danger" icon="exclamation-triangle" :text="$open->error" />
-            @endif
-            @if ($this->muhadhir)
+            @if ($progress->can['approve'] || $progress->can['reopen'] || $progress->can['resend'])
                 <div class="flex flex-wrap gap-2">
-                    @if ($open->status === 'awaiting' && $open->drafted_by !== auth()->id() && ! $open->approvals->contains('approver_id', auth()->id()))
+                    @if ($progress->can['approve'])
                         <flux:button variant="primary" icon="check" wire:click="approve" data-test="approve-answer">{{ __('Approve') }}</flux:button>
                     @endif
-                    @if ($open->status === 'awaiting')
+                    @if ($progress->can['reopen'])
                         <flux:button icon="pencil-square" wire:click="reopen" wire:confirm="{{ __('Back to draft? The approvals given so far are dropped.') }}">{{ __('Back to draft') }}</flux:button>
                     @endif
-                    @if ($open->status === 'approved' && $open->error && CmsClient::enabled())
-                        <flux:button icon="paper-airplane" wire:click="resend">{{ __('Send again') }}</flux:button>
+                    @if ($progress->can['resend'])
+                        <flux:button icon="paper-airplane" :variant="$progress->problem ? 'primary' : 'outline'" wire:click="resend" data-test="resend-answer">{{ __('Send again') }}</flux:button>
                     @endif
                 </div>
             @endif
         </flux:card>
-    @elseif ($this->muhadhir && ($open || $this->sent->isEmpty()))
+    @elseif ($progress->can['draft'])
         <flux:card class="mb-6 space-y-4" data-test="answer-form">
             <div class="flex flex-wrap items-center gap-2">
-                <flux:heading class="me-auto">{{ $open ? __('Draft answer, version :version', ['version' => $open->version]) : __('Write the answer') }}</flux:heading>
+                <flux:heading class="me-auto">{{ $open ? __('Draft answer, version :version', ['version' => $open->version]) : __('Write the final answer') }}</flux:heading>
                 <flux:radio.group wire:model.live="mode" variant="segmented" size="sm">
                     <flux:radio value="write" :label="__('Write')" />
                     <flux:radio value="preview" :label="__('Preview')" />
@@ -191,8 +200,6 @@ new #[Title('Tanya Hukum')] class extends Component {
                 <flux:button variant="primary" icon="paper-airplane" wire:click="submit" data-test="submit-answer">{{ __('Ask for approval') }}</flux:button>
             </div>
         </flux:card>
-    @elseif ($open && $open->status === 'draft')
-        <flux:callout icon="pencil-square" class="mb-6" :text="__('A muhadhir is writing the answer.')" />
     @endif
 
     @foreach ($this->sent as $version)
@@ -209,7 +216,7 @@ new #[Title('Tanya Hukum')] class extends Component {
         </flux:card>
     @endforeach
 
-    @if ($this->muhadhir && ! $open && $this->sent->isNotEmpty())
+    @if ($progress->can['correct'])
         <flux:button icon="pencil-square" wire:click="startCorrection" data-test="start-correction">{{ __('Correct the answer') }}</flux:button>
         <flux:text class="mt-1 text-xs">{{ __('A correction needs two new approvals. After publication the website moderator decides whether to apply it.') }}</flux:text>
     @endif

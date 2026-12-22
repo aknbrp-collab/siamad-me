@@ -1581,3 +1581,16 @@ Unused student logins (2026-12-02):
   signed out) to mahasantri whose login is active and still waits for the first password change
   (`must_change_password`), and the Mahasantri page downloads one credentials sheet. It follows the list's
   filters; logins already used are never touched.
+
+After-deploy review v2 Step 1 (2026-12-22) — final answer in LPPPK (D68–D71):
+- `App\Support\TanyaHukumProgress::of(question, user)` is the one place for a question's stage (discussion, answer,
+  approval, sending, sent), what it waits for, and what a person `can` do; the room, the question page and the API
+  read it. `mayWrite()`: active muhadhir and those who oversee LPPPK (Admin, Superadmin, academic monitor);
+  `mayApprove()`: active muhadhir only. `ManageLegalQuestions` enforces the same two rules.
+- The Tanya Hukum room shows the question, `x-legal-progress` and one button for the person's next step, which opens
+  the question page (approving happens there, next to the text). New questions also notify those who oversee.
+- An approved answer always has *Kirim ulang* while the CMS is set up (`ManageLegalQuestions::resend`); when it is not,
+  the page says so. `siakad:cms-check` (daily) queues approved answers untouched for 2 hours, which is longer than
+  the job's own retries. This also covers a restore, which empties the queue. A late failure of an older attempt
+  no longer marks a sent answer as failed.
+- When the CMS accepts an answer, the writer, the approvers and everyone who posted in the room are notified.

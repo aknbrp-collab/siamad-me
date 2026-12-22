@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Discussions\ManageDiscussions;
 use App\Actions\TanyaHukum\ManageLegalQuestions;
 use App\Enums\DiscussionKind;
 use App\Enums\Role;
@@ -9,7 +10,9 @@ use App\Models\LegalAnswer;
 use App\Models\LegalQuestion;
 use App\Models\Student;
 use App\Models\Teacher;
+use App\Models\User;
 use App\Support\Cms\CmsClient;
+use App\Support\TanyaHukumProgress;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
@@ -197,4 +200,110 @@ test('mahasantri read and discuss; muhadhir write and approve on the pages', fun
     Livewire::test('pages::tanya-hukum.show', ['question' => $question])->call('approve')->assertHasNoErrors();
 
     Queue::assertPushed(SendLegalAnswer::class);
+});
+
+test('Admin and the academic monitor write the final answer, but only muhadhir approve it', function () {
+    Queue::fake();
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    $monitor = User::factory()->withRole(Role::AcademicMonitor)->create();
+    [$question] = $this->manage->receive(forwarded());
+    expect($admin->notifications()->count())->toBe(1)->and($monitor->notifications()->count())->toBe(1);
+
+    $answer = $this->manage->saveDraft($question, $monitor, str_repeat('Jawaban akhir. ', 5), null);
+    $this->manage->submit($answer, $admin);
+    expect(TanyaHukumProgress::of($question, $admin)->can)->toMatchArray(['approve' => false, 'reopen' => true])
+        ->and(fn () => $this->manage->approve($answer->fresh(), $admin))->toThrow(ValidationException::class, 'Only muhadhir approve');
+
+    $this->manage->approve($answer->fresh(), $this->a->user);
+    $this->manage->approve($answer->fresh(), $this->b->user);
+    expect($answer->fresh()->status)->toBe('approved');
+
+    // Neither mahasantri nor the finance office write.
+    $finance = User::factory()->withRole(Role::AdminPayment)->create();
+    foreach ([Student::factory()->create()->user, $finance] as $other) {
+        expect(fn () => $this->manage->saveDraft($question, $other, str_repeat('Jawaban. ', 5), null))->toThrow(ValidationException::class);
+    }
+});
+
+test('the room shows the question, its stage and the next step of each person', function () {
+    Queue::fake();
+    [$question] = $this->manage->receive(forwarded());
+    $student = Student::factory()->create()->user;
+    $admin = User::factory()->withRole(Role::Admin)->create();
+    $room = fn (User $user) => Livewire::actingAs($user)->test('pages::discussion', ['discussion' => $question->discussion]);
+
+    $room($student)->assertSee('pre-order')->assertSeeHtml('data-stage="discussion"')->assertDontSeeHtml('data-test="legal-action"');
+    $room($admin)->assertSee('Write the final answer');
+
+    $answer = $this->manage->saveDraft($question, $admin, str_repeat('Jawaban akhir. ', 5), null);
+    $room($this->a->user)->assertSeeHtml('data-stage="answer"')->assertSee('Continue the draft')->assertSee($admin->name);
+
+    $this->manage->submit($answer, $admin);
+    $room($admin)->assertSeeHtml('data-stage="approval"')->assertSee('0 of 2 approvals')->assertDontSeeHtml('data-test="legal-action"');
+    $room($this->a->user)->assertSee('Read and approve');
+
+    $this->manage->approve($answer->fresh(), $this->a->user);
+    $room($this->a->user)->assertSee('1 of 2 approvals')->assertDontSeeHtml('data-test="legal-action"');
+
+    $answer->update(['status' => 'sent', 'sent_at' => now(), 'cms_status' => 'published']);
+    $room($student)->assertSeeHtml('data-stage="sent"')->assertSee('The answer is on the website.');
+});
+
+test('Admin writes on the question page; nobody without a turn sees the form', function () {
+    [$question] = $this->manage->receive(forwarded());
+    $admin = User::factory()->withRole(Role::Admin)->create();
+
+    Livewire::actingAs($admin)->test('pages::tanya-hukum.show', ['question' => $question])
+        ->assertSeeHtml('data-test="answer-form"')
+        ->set('answer', str_repeat('Jawaban akhir. ', 5))
+        ->call('submit')->assertHasNoErrors()
+        ->assertDontSeeHtml('data-test="approve-answer"')
+        ->call('approve')->assertHasErrors('answer');
+
+    // The answer was finished while the page was open: a message, not an error page.
+    $page = Livewire::actingAs($this->a->user)->test('pages::tanya-hukum.show', ['question' => $question])->assertSeeHtml('data-test="approve-answer"');
+    LegalAnswer::query()->update(['status' => 'sent', 'sent_at' => now()]);
+    $page->call('approve')->assertHasErrors('answer');
+});
+
+test('an approved answer does not get stuck when the website was not set up', function () {
+    [$question] = $this->manage->receive(forwarded());
+    $answer = LegalAnswer::create(['legal_question_id' => $question->id, 'version' => 1, 'answer_md' => 'Jawaban.', 'drafted_by' => $this->a->user_id, 'status' => 'approved']);
+    $page = fn () => Livewire::actingAs($this->a->user)->test('pages::tanya-hukum.show', ['question' => $question]);
+    Queue::fake();
+
+    config(['services.cms.secret' => null]);
+    $page()->assertSee('the connection to the website is not set up')->assertDontSeeHtml('data-test="resend-answer"')
+        ->call('resend')->assertHasErrors('answer');
+    $this->artisan('siakad:cms-check')->assertSuccessful();
+    Queue::assertNothingPushed();
+
+    config(['services.cms.secret' => str_repeat('s3cr3t', 6)]);
+    $page()->assertSeeHtml('data-test="resend-answer"')->call('resend')->assertHasNoErrors();
+    Queue::assertPushed(SendLegalAnswer::class, 1);
+
+    // The daily check leaves a send that is still being retried alone, and picks up older ones.
+    $this->artisan('siakad:cms-check')->assertSuccessful();
+    Queue::assertPushed(SendLegalAnswer::class, 1);
+    $this->travel(3)->hours();
+    $this->artisan('siakad:cms-check')->assertSuccessful();
+    Queue::assertPushed(SendLegalAnswer::class, 2);
+
+    // A late failure of an earlier attempt does not mark a sent answer as failed.
+    $answer->update(['status' => 'sent', 'sent_at' => now()]);
+    (new SendLegalAnswer($answer->id))->failed(new RuntimeException('timeout'));
+    expect($answer->fresh()->error)->toBeNull();
+});
+
+test('the writer and the people in the discussion hear that the answer was sent', function () {
+    [$question] = $this->manage->receive(forwarded());
+    [$talked, $silent] = [Student::factory()->create()->user, Student::factory()->create()->user];
+    app(ManageDiscussions::class)->post($question->discussion, $talked, 'Menurut saya boleh.');
+    LegalAnswer::create(['legal_question_id' => $question->id, 'version' => 1, 'answer_md' => 'Jawaban.', 'drafted_by' => $this->a->user_id, 'status' => 'approved']);
+
+    Http::fake(['*' => Http::response(['question_status' => 'answered', 'correction_pending' => false])]);
+    (new SendLegalAnswer($question->answers()->sole()->id))->handle(app(CmsClient::class));
+
+    $told = fn (User $user) => $user->notifications()->get()->contains(fn ($notification) => $notification->data['title'] === 'A Tanya Hukum answer was sent to the website');
+    expect($told($talked))->toBeTrue()->and($told($this->a->user))->toBeTrue()->and($told($silent))->toBeFalse();
 });

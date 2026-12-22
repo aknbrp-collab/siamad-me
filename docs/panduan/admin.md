@@ -170,6 +170,19 @@ Menu **LPPPK** (Admin, Superadmin, Pemantau akademik):
   baginya). Isi alasan; orang itu mendapat notifikasi. Daftar di bawahnya menunjukkan siapa yang sedang
   dibisukan atau tanpa akses; **Cabut** untuk memulihkan. Bimbingan tidak terpengaruh.
 
+## Tanya Hukum: jawaban akhir
+
+Di **LPPPK → Tanya Hukum**, buka satu pertanyaan atau ruang **Diskusi**-nya. Anda diberi tahu bila ada
+pertanyaan baru. Setelah diskusi cukup:
+1. **Tulis jawaban akhir** (Markdown, dengan pratinjau) dan rujukan kitab, lalu **Simpan draf** atau
+   **Ajukan persetujuan**. Yang terakhir menyimpan dianggap penulisnya.
+2. **Dua muhadhir selain penulis menyetujuinya.** Admin dan Pemantau tidak dapat menyetujui, kecuali juga
+   muhadhir aktif. **Kembali ke draf** untuk mengubahnya (persetujuan yang ada batal).
+3. Jawaban terkirim ke website; admin website yang menayangkannya. Bila belum terkirim, halaman menyebutkan
+   sebabnya: tekan **Kirim ulang**, atau minta Superadmin memeriksa **Integrasi CMS**.
+
+**Koreksi jawaban** membuat versi baru yang perlu dua persetujuan lagi.
+
 ## Templat
 
 Menu **Templat** (Admin, Superadmin, Pemantau akademik) berisi semua templat yang diunduh dari SIAKAD:

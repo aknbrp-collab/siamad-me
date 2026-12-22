@@ -1,7 +1,7 @@
 # v5 plan
 
-Source: `docs/req/v5.md`, with the CMS contract in `docs/req/siakad-api-spec.md` (v1.1) and
-`docs/req/siakad-openapi.yaml`. Answers given on 2026-11-04 are recorded as decisions D25–D32.
+Source: `docs/req/v5.md`, with the CMS contract in `docs/req/cms/siakad-api-spec.md` (v1.1) and
+`docs/req/cms/siakad-openapi.yaml`. Answers given on 2026-11-04 are recorded as decisions D25–D32.
 
 ## What exists today
 

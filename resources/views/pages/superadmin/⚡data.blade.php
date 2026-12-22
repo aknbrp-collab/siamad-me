@@ -2,6 +2,7 @@
 
 use App\Console\Commands\WipeCommand;
 use App\Support\BackgroundCommand;
+use App\Support\BackupCopy;
 use App\Support\Backups;
 use App\Support\DataGroups;
 use App\Support\Restores;
@@ -366,6 +367,73 @@ new #[Title('Data & backups')] class extends Component {
                 </flux:table>
             </div>
         </flux:card>
+
+        {{-- The copies on the Raspberry Pi (after-deploy v2 D75), once one is set up. --}}
+        @if ($copy = BackupCopy::current())
+            @php($problem = $copy->explanation())
+            <flux:card class="space-y-3" data-test="pi-copy">
+                <div class="flex flex-wrap items-center gap-2">
+                    <flux:heading size="lg" class="me-auto">{{ __('Copies on the Raspberry Pi') }}</flux:heading>
+                    @if ($copy->isLate())
+                        <flux:badge color="red" size="sm">{{ __('No recent copy') }}</flux:badge>
+                    @elseif ($problem)
+                        <flux:badge color="amber" size="sm">{{ __('Last run failed') }}</flux:badge>
+                    @elseif ($copy->backup)
+                        <flux:badge color="green" size="sm">{{ __('Up to date') }}</flux:badge>
+                    @else
+                        <flux:badge size="sm">{{ __('Waiting for the first copy') }}</flux:badge>
+                    @endif
+                </div>
+
+                @if ($problem)
+                    <flux:callout :variant="$copy->isLate() ? 'danger' : 'warning'" icon="exclamation-triangle" data-test="pi-problem">
+                        <flux:callout.text>
+                            {{ $problem }}
+                            @if ($copy->problem && $copy->detail && ! $copy->isSilent())
+                                <span class="mt-1 block font-mono text-xs">{{ $copy->detail }}</span>
+                            @endif
+                        </flux:callout.text>
+                    </flux:callout>
+                @endif
+
+                @if ($copy->backup)
+                    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
+                        <div>
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Newest copy') }}</dt>
+                            <dd class="font-medium">{{ $copy->backupAt?->translatedFormat('j M Y, H:i') ?? $copy->backup }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Kept there') }}</dt>
+                            <dd class="font-medium tabular-nums">{{ trans_choice(':count backup|:count backups', $copy->count) }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Free space') }}</dt>
+                            <dd class="font-medium tabular-nums">{{ $copy->freeBytes !== null ? Number::fileSize($copy->freeBytes, precision: 1) : '—' }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-zinc-500 dark:text-zinc-400">{{ __('Last heard from') }}</dt>
+                            <dd class="font-medium">{{ $copy->checkedAt?->diffForHumans() ?? '—' }}</dd>
+                        </div>
+                    </dl>
+                @endif
+
+                <flux:text class="text-sm">
+                    @switch ($copy->envState())
+                        @case ('none')
+                            {{ __('The server settings (.env) are not saved for the Pi yet. A new server needs them: run deploy/pi/save-env.sh on this server.') }}
+                            @break
+                        @case ('old')
+                            {{ __('The server settings (.env) changed after they were saved for the Pi. Run deploy/pi/save-env.sh on this server again.') }}
+                            @break
+                        @case ('waiting')
+                            {{ __('The encrypted server settings (.env) are ready; the Pi takes them along with its next run.') }}
+                            @break
+                        @default
+                            {{ __('The Pi also has the encrypted server settings (.env).') }}
+                    @endswitch
+                </flux:text>
+            </flux:card>
+        @endif
 
         <flux:card class="space-y-3">
             <flux:heading size="lg">{{ __('Restore from a file') }}</flux:heading>

@@ -126,7 +126,8 @@ retention, for example 14 days plus a weekly copy kept off site.
   real address.
 - `php artisan config:cache`, `route:cache`, `view:cache` after every update (OPERATIONS.md §5).
 - Cron for the scheduler (§2). Supervisor for the queue worker, if used.
-- `BACKUP_PATH` on the separate storage; a test restore once (OPERATIONS.md §4).
+- `BACKUP_PATH` on the separate storage, and a copy away from the provider (a Raspberry Pi: deploy/pi/README.md); a test
+  restore once.
 - PHP and Nginx upload limits as above.
 - NTP running; the CMS values in `.env` once the CMS team has given them.
 - `php artisan siakad:vapid` once, for Web Push, and keep the keys.

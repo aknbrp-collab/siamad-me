@@ -10,6 +10,25 @@ permissions:
   contents: read
 
 jobs:
+  # The Raspberry Pi's backup copy (deploy/pi), with the real rsync and rrsync.
+  pi:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Test the copy script
+        run: |
+          rsync --version | head -1
+          command -v rrsync
+          python3 -m unittest discover -s deploy/pi -v
+
+      - name: Check the shell scripts
+        run: shellcheck --severity=warning deploy/pi/*.sh
+
   ci:
     runs-on: ubuntu-latest
 

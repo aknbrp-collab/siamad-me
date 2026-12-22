@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 
 /**
- * Calls the CMS webhooks (v5 D31, docs/req/siakad-api-spec.md §2–3). Every
+ * Calls the CMS webhooks (v5 D31, docs/req/cms/siakad-api-spec.md §2–3). Every
  * request is signed: HMAC-SHA256 of "{timestamp}.{raw body}" with the shared
  * secret, sent in X-Siakad-Timestamp and X-Siakad-Signature. The body is the
  * exact JSON bytes sent (empty for GET and DELETE). Every call is logged.

@@ -11,6 +11,7 @@ and [OPERATIONS.md](../docs/OPERATIONS.md).
 | `deploy.sh` | Every deploy, as `www-data`: clone, build, back up, migrate, cache, switch, restart |
 | `nginx.conf` | The site for nginx (one domain; certbot adds HTTPS) |
 | `queue.conf` | The queue worker for Supervisor |
+| `pi/` | A Raspberry Pi that copies the backups every night, and what to do when the VPS is lost: [pi/README.md](pi/README.md) |
 
 ```
 /var/www/siakad/
@@ -175,7 +176,8 @@ Push to the mobile app (later, optional): put the Firebase key at `/etc/siakad/f
 the separate storage (e.g. a block volume at `/mnt/backup`), then
 `sudo mkdir -p /mnt/backup/siakad && sudo chown www-data:www-data /mnt/backup/siakad`, set
 `BACKUP_PATH=/mnt/backup/siakad` in `.env` and `sudo -u www-data php artisan optimize`. Also turn on the provider's server
-snapshots. Test a restore once per semester (OPERATIONS.md §4).
+snapshots. A disk at the same provider can be lost together with the server: [pi/README.md](pi/README.md) sets up a
+Raspberry Pi that keeps copies at your place. Test a restore once per semester (same guide).
 
 ## 10. Updating
 

@@ -20,6 +20,9 @@ Schedule::command('siakad:send-reminders')->hourly()->withoutOverlapping();
 // Expired API tokens (devices not used for SANCTUM_TOKEN_DAYS).
 Schedule::command('sanctum:prune-expired --hours=24')->dailyAt('03:30');
 
+// After-deploy v2 D75: the Raspberry Pi copies the backup at 03:30; warn when it has had none for two days.
+Schedule::command('siakad:check-backup-copy')->dailyAt('08:00');
+
 Schedule::command('siakad:cms-check')->dailyAt('06:00')->withoutOverlapping();
 
 // v5 D32: the queue (CMS calls and their retries) is worked every minute, so no separate worker

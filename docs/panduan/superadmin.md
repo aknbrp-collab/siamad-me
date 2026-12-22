@@ -163,6 +163,13 @@ misalnya sebelum perubahan besar; halaman menunjukkan prosesnya dan memperbarui 
 manual tidak terhapus otomatis; hapus sendiri bila tidak diperlukan. **Unduh** memberikan satu berkas .zip;
 simpan cadangan penting di tempat lain selain server (misalnya penyimpanan awan atau hard disk eksternal).
 
+**Salinan di Raspberry Pi.** Tampil bila Raspberry Pi sudah dipasang. Setiap malam alat itu menyalin cadangan
+terbaru. Kotak ini menunjukkan salinan terbaru, jumlah yang disimpan, ruang kosong, dan kabar terakhirnya. Bila
+penyalinan gagal, sebabnya disebutkan; bila **dua hari** tidak ada salinan baru, Anda mendapat notifikasi. Kotak
+ini juga mengingatkan bila pengaturan server (`.env`) berubah dan perlu disimpan lagi untuk Pi.
+Cara memasang Pi, dan apa yang dilakukan bila server mati, datanya rusak, atau hilang: `deploy/pi/README.md`.
+Lakukan **uji pemulihan** dari Pi sekali setiap semester (langkahnya di sana).
+
 **Pulihkan.** Mengembalikan SIAKAD persis seperti saat cadangan dibuat: semua data, akun, dan berkas.
 1. Klik **Pulihkan** pada cadangan yang diinginkan (cadangan dari server lain diunggah dulu lewat
    **Pulihkan dari berkas**).

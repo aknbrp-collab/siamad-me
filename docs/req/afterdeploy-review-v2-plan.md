@@ -82,19 +82,26 @@ the Pi: keep it in a locked place.
 - Tests: Admin and monitor write but cannot approve; mahasantri cannot write; CMS not set up; stuck answers; the
   room for each role. Guides (muhadhir, mahasantri, admin), DESIGN, UAT.
 
-### Step 2 — The Pi's copy script and access (medium)
-- `deploy/pi/pull-backup.sh`: find the newest complete backup, check free space, copy it, check the checksums, keep 7
-  daily and 4 weekly, write the report; nothing to do when it already has that backup.
-- `deploy/pi/setup.sh` for Raspberry Pi OS Lite or Ubuntu Server: rsync, the keys, the nightly timer.
-- `deploy/pi/allow-pi.sh` for the VPS: a user for the Pi that can read the backups and write its report, nothing else.
-- Tested on this computer between two folders: a new backup, an interrupted copy, a damaged file, a full disk, old
-  ones removed, backups missing on the VPS.
+### Step 2 — The Pi's copy script and access (medium) — done 2026-12-22
+- `deploy/pi/pull_backup.py` (Python, which is on every Raspberry Pi OS, instead of a shell script): find the newest
+  complete backup, check free space, copy it, check the checksums, keep 7 daily and 4 weekly, write the report;
+  nothing to do when it already has that backup.
+- `deploy/pi/setup.sh` for Raspberry Pi OS Lite or Ubuntu Server: rsync, the two keys, the nightly timer (again every 15
+  minutes when it fails, at most 8 times).
+- `deploy/pi/allow-pi.sh` for the VPS: a user for the Pi that can read the backups and write its report, nothing else;
+  `--remove` shuts the Pi out.
+- `deploy/pi/save-env.sh` for the VPS: puts the encrypted `.env` next to the backups, so the Pi takes it along by itself.
+  The Pi keeps every version.
+- Tested between two folders: a new backup, a broken-off copy, a damaged file, a full card, old ones removed, backups
+  missing on the VPS. On this computer with a stand-in for rsync; GitHub Actions (job `pi`) uses the real rsync and
+  rrsync. The three shell scripts have not run on a real Pi or VPS yet (Step 5).
 
-### Step 3 — The VPS shows the Pi's copy (small)
-- *Data & cadangan*: last good copy, last error, free space; the notification after 2 days; the same in the API's data
-  endpoint. Shown only when a Pi is set up. Tests; docs/API.md and the OpenAPI export.
+### Step 3 — The VPS shows the Pi's copy (small) — done 2026-12-22
+- *Data & cadangan*: last good copy, last error, free space; the notification after 2 days. Shown only when a Pi
+  is set up. It also says when the `.env` copy is missing or old. Not in the API, where backups are left out (D41).
+  Tests.
 
-### Step 4 — Guide (small)
+### Step 4 — Guide (small) — done 2026-12-22
 - `deploy/pi/README.md`, step by step from an empty SD card, with three runbooks:
   - **The VPS is down for a short time:** wait; nothing to restore.
   - **The VPS data is damaged:** choose a day, copy that backup from the Pi to the VPS, restore.

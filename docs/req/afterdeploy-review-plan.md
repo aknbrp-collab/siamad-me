@@ -34,8 +34,8 @@ Source: `docs/req/afterdeploy-review.md`. Answers given on 2026-12-01 are record
     `type` is `article`), and `type` gets the value `article`.
   - `CMS_ARTICLE_TYPE` stays as a switch for the time until the CMS is updated (`research` meanwhile; the
     CMS ignores the unknown `category` until then). After the CMS is updated, set it back to `article`.
-  - `docs/req/siakad-api-spec.md` and `siakad-openapi.yaml` move to 1.3 with a change note.
-- **D64 The CMS follows SIAKAD (answer: an own "Artikel" section).** `docs/req/restructure-writing.md` is the
+  - `docs/req/cms/siakad-api-spec.md` and `siakad-openapi.yaml` move to 1.3 with a change note.
+- **D64 The CMS follows SIAKAD (answer: an own "Artikel" section).** `docs/req/cms/restructure-writing.md` is the
   guide for the CMS team: SIAKAD articles become type `article`, shown in their own **Artikel** section apart
   from academic publications, with the three categories as its sections (e.g. `/artikel/kajian-hadits`), still
   through the CMS approval inbox. It covers the contract change, the data model, the public pages, menus,
@@ -73,7 +73,7 @@ Source: `docs/req/afterdeploy-review.md`. Answers given on 2026-12-01 are record
   shows the article type in use; tests against `Http::fake()`.
 
 ### Step 3 — Guide for the CMS team (small) — done 2026-12-01
-- `docs/req/restructure-writing.md` (D64): what changes in the contract, how the CMS should store and show
+- `docs/req/cms/restructure-writing.md` (D64): what changes in the contract, how the CMS should store and show
   articles, the categories, existing data, the checklist, how to test.
 
 ### Step 4 — Scholarships for chosen fees (medium) — done 2026-12-01

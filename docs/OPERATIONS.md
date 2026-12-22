@@ -67,6 +67,7 @@ Check what is scheduled with `php artisan schedule:list`. Scheduled jobs:
 | `siakad:backup` | daily 02:00 | database + private files (section 3) |
 | `siakad:send-reminders` | hourly | in-app reminders: work due within 24 h, bills due in 7 days / today (each once per person) |
 | `siakad:cms-check` | daily 06:00 | asks the website CMS for the review status and link of every article sent (v5) |
+| `siakad:check-backup-copy` | daily 08:00 | warns the Superadmins when the Raspberry Pi (`deploy/pi`) has had no good copy of a backup for 2 days |
 | `queue:work --stop-when-empty` | every minute | works the queue: calls to the CMS and their retries (v5) |
 
 **Queue (v5).** Calls to the website CMS run on the database queue and are retried (1, 5, 15, 60 minutes)
@@ -140,6 +141,8 @@ storage/app/backups/2026-10-30_020000/
 > ⚠️ **A backup on the same disk does not survive a disk failure.** Set `BACKUP_PATH` to another disk
 > or a mounted network share, or copy `storage/app/backups` off the server every day (rsync, rclone to
 > cloud storage, or an external drive). Test a restore at least once per semester.
+> [deploy/pi](../deploy/pi/README.md) sets up a Raspberry Pi that does this every night; *Data & cadangan* then shows
+> its copies. The same guide says what to do when the VPS is down, its data is damaged, or it is gone.
 
 **From the web (data-manage D50).** Superadmin → *Data & cadangan* lists every backup (daily and made by
 hand) with its time, who made it, the number of records and the size; *Buat cadangan sekarang* makes one
@@ -169,7 +172,8 @@ runs `php artisan siakad:restore <backup>` in its own process:
 5. `migrate --force`, sessions and queued jobs emptied (everyone signs in again), cache cleared, `artisan up`.
 The page follows it through `/restore-status/{token}`, which works during maintenance. `pg_restore` is
 found next to `BACKUP_PG_DUMP` or at `BACKUP_PG_RESTORE`. The same command works on the server, also into a
-new, empty database (a new server): `php artisan siakad:restore 2026-11-08_020000`.
+new, empty database (a new server): `php artisan siakad:restore 2026-11-08_020000`. A whole new server, with the
+backup from the Raspberry Pi: [deploy/pi/README.md](../deploy/pi/README.md#c-the-vps-is-gone).
 
 Checked on 2026-11-08 on PostgreSQL 17 with a scratch database: after restoring, every table had the backup's
 row count (plus the restore's own audit entry, and no sessions); a table from a newer migration was

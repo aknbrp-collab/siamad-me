@@ -99,6 +99,8 @@ return [
         'restore_max_mb' => (int) env('SIAKAD_RESTORE_MAX_MB', 512),
         'retention_days' => (int) env('BACKUP_RETENTION_DAYS', 30),
         'time' => env('BACKUP_TIME', '02:00'),
+        // Where the Raspberry Pi that copies the backups leaves its report (deploy/pi/allow-pi.sh makes the folder).
+        'copy_report_path' => storage_path('app'.DIRECTORY_SEPARATOR.'backup-copy'),
     ],
 
     /*

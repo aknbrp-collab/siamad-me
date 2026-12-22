@@ -1534,12 +1534,12 @@ After-deploy review Step 1 (2026-12-01) — article categories (D61, D62):
 After-deploy review Step 2 (2026-12-01) — the category to the CMS (D63):
 - `PushArticle::payload()` sends `category` (the slug) from the published version (falling back to the article),
   so moving an article in a new working copy changes the website only when that version is published.
-- Contract 1.3 (`docs/req/siakad-api-spec.md`, `siakad-openapi.yaml`): type `article` and `category`, required with
+- Contract 1.3 (`docs/req/cms/siakad-api-spec.md`, `siakad-openapi.yaml`): type `article` and `category`, required with
   it. `CMS_ARTICLE_TYPE` stays the switch: `research` while the CMS is before 1.3 (it ignores `category`), then
   `article`. The Integrasi CMS page explains which is in use.
 
 After-deploy review Step 3 (2026-12-01) — the guide for the CMS team (D64):
-- `docs/req/restructure-writing.md`: contract 1.3 for the CMS (type `article`, `category`), the Artikel section
+- `docs/req/cms/restructure-writing.md`: contract 1.3 for the CMS (type `article`, `category`), the Artikel section
   (`/artikel`, `/artikel/{category}`, `/artikel/{category}/{slug}`, apart from `/publikasi`), suggested changes
   in the CMS code (reuse `Publication` with type `article` and a category, or a separate model), that the CMS
   does not change a SIAKAD article's category, `public_url` for the new address, existing `research` articles,
@@ -1594,3 +1594,23 @@ After-deploy review v2 Step 1 (2026-12-22) — final answer in LPPPK (D68–D71)
   the job's own retries. This also covers a restore, which empties the queue. A late failure of an older attempt
   no longer marks a sent answer as failed.
 - When the CMS accepts an answer, the writer, the approvers and everyone who posted in the room are notified.
+
+After-deploy review v2 Step 2 (2026-12-22) — backup copies on a Raspberry Pi (D72–D75), `deploy/pi/`:
+- The Pi pulls over SSH as `siakad-pi` with two keys, each tied to `rrsync` in `authorized_keys`: one reads the backups
+  folder (`-ro`), one writes the report folder (`-wo`, `storage/app/backup-copy`). ACLs give the user the backups and
+  nothing else of the app. The VPS never connects to the Pi.
+- `pull_backup.py` reads every `manifest.json` first (written last, so its presence means complete), copies into
+  `.incoming-<name>` with the previous copy as rsync's basis (only changed parts travel), checks sizes and SHA-256, then
+  renames. Whatever has a backup's name on the Pi is therefore good. It removes old copies only after that.
+- `report.json` (`format: siakad-backup-copy`): `ok`, `code`, `message`, `checked_at`, `backup`, `backup_created_at`, `count`,
+  `oldest`, `free_bytes`, `total_bytes`, `env_saved`. Also written after a failed run, with what is still on the Pi.
+- `env.gpg` in the backups folder is the encrypted `.env` (`save-env.sh`); `Backups` ignores it (it lists folders only).
+
+After-deploy review v2 Step 3 (2026-12-22) — the VPS shows the Pi's copies (D75):
+- `App\Support\BackupCopy` reads `storage/app/backup-copy/report.json`; no folder means no Pi (`allow-pi.sh` makes it,
+  `--remove` deletes it). The report comes from another machine: links, large files and odd values are ignored.
+- *Late* = the newest backup on the Pi is older than 48 hours, whatever the cause: the Pi is off, cannot copy, or this
+  server made no backup. `explanation()` turns the Pi's `code` into words. A single failed night is only shown.
+- `siakad:check-backup-copy` (daily 08:00) tells the Superadmins, once per newest copy and week.
+- The `.env` copy counts as old when `.env` was changed after `env.gpg` was made. Not in the API (D41: backups are web
+  only).
